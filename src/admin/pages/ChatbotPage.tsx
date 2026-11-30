@@ -4,15 +4,15 @@ import {
   Alert, Button, Card, Col, DatePicker, Drawer, Empty, Form, Input, InputNumber, Modal, Popconfirm, Progress, Row, Segmented,
   Space, Statistic, Switch, Table, Tag, Tooltip,
 } from 'antd'
-import { FlagFilled, FlagOutlined, PlusOutlined, SearchOutlined } from '@ant-design/icons'
+import { BulbOutlined, DislikeFilled, DownloadOutlined, FlagFilled, FlagOutlined, LikeFilled, PlusOutlined, SearchOutlined, ShoppingCartOutlined, SyncOutlined } from '@ant-design/icons'
 import dayjs, { type Dayjs } from 'dayjs'
-import { CHAT_SOURCE, chatbotApi, type ChatbotFaq, type ChatbotFaqPayload, type ChatMessageRow, type ConversationSummary } from '@/api/chatbot'
+import { CHAT_SOURCE, chatbotApi, type ChatbotFaq, type ChatbotFaqPayload, type ChatMessageRow, type ConversationSummary, type FaqSuggestion } from '@/api/chatbot'
 import { dateTime } from '@/lib/format'
 import { matches } from '@/lib/search'
 import { PageHeader } from '../components/PageHeader'
 import { useAction } from '../components/useCrud'
 
-type Tab = 'conversations' | 'faqs' | 'stats'
+type Tab = 'conversations' | 'faqs' | 'suggestions' | 'stats'| 'faqs' | 'stats'
 
 /**
  * Quản lý chatbot của trang khách: hội thoại (xem, tìm, đánh dấu câu bot trả lời sai), câu hỏi thường gặp (kiến thức của
@@ -23,6 +23,8 @@ export function ChatbotPage() {
   const [range, setRange] = useState<[Dayjs, Dayjs]>([dayjs().subtract(6, 'day'), dayjs()])
   const params = { from: range[0].format('YYYY-MM-DD'), to: range[1].format('YYYY-MM-DD') }
   const { data: stats } = useQuery({ queryKey: ['chatbot-stats', params], queryFn: () => chatbotApi.stats(params) })
+  const { data: suggestionList = [] } = useQuery({ queryKey: ['chatbot-suggestions'], queryFn: chatbotApi.suggestions })
+  const suggestionCount = suggestionList.length
 
   return (
     <>
@@ -35,11 +37,16 @@ export function ChatbotPage() {
       )}
       <Space wrap style={{ marginBottom: 12 }}>
         <Segmented<Tab> value={tab} onChange={setTab}
-          options={[{ value: 'conversations', label: 'Hội thoại' }, { value: 'faqs', label: 'Câu hỏi thường gặp' }, { value: 'stats', label: 'Thống kê' }]} />
-        {tab !== 'faqs' && <DatePicker.RangePicker value={range} onChange={(v) => v && setRange([v[0]!, v[1]!])} format="DD/MM/YYYY" allowClear={false} />}
+          options={[{ value: 'conversations', label: 'Hội thoại' }, { value: 'faqs', label: 'Câu hỏi thường gặp' },
+            { value: 'suggestions', label: <>Gợi ý câu hỏi mới{!!suggestionCount && <Tag color="orange" style={{ marginLeft: 6 }}>{suggestionCount}</Tag>}</> }, { value: 'stats', label: 'Thống kê' }]} />
+        {(tab === 'conversations' || tab === 'stats') && <DatePicker.RangePicker value={range} onChange={(v) => v && setRange([v[0]!, v[1]!])} format="DD/MM/YYYY" allowClear={false} />}
+        {(tab === 'conversations' || tab === 'stats') && (
+          <Button icon={<DownloadOutlined />} onClick={() => chatbotApi.exportConversations(params)}>Xuất Excel</Button>
+        )}
       </Space>
       {tab === 'conversations' && <Conversations params={params} />}
       {tab === 'faqs' && <Faqs />}
+      {tab === 'suggestions' && <Suggestions />}
       {tab === 'stats' && <StatsView stats={stats} />}
     </>
   )
@@ -104,6 +111,9 @@ function ConversationDrawer({ session, onClose }: { session: ConversationSummary
                 {m.role === 'BOT' && <> · <SourceTag source={m.source} />
                   {m.orderCode && <Tag>{m.orderCode}</Tag>}
                   {m.coffeeIds.length > 0 && <Tag color="green">gợi ý {m.coffeeIds.length} món</Tag>}
+                  {m.addedToCart && <Tag color="gold" icon={<ShoppingCartOutlined />}>khách đã thêm vào giỏ</Tag>}
+                  {m.rating === 1 && <Tag color="green" icon={<LikeFilled />}>hữu ích</Tag>}
+                  {m.rating === -1 && <Tag color="red" icon={<DislikeFilled />}>chưa hữu ích</Tag>}
                   {m.inputTokens != null && <Tooltip title="token gửi lên / trả về"><span>{m.inputTokens}/{m.outputTokens} token</span></Tooltip>}
                   <Button type="link" size="small" danger={m.flagged} icon={m.flagged ? <FlagFilled /> : <FlagOutlined />}
                     onClick={() => (m.flagged ? flag.mutate({ id: m.id, flagged: false }) : (setFlagging(m), setNote('')))}>
@@ -188,6 +198,62 @@ function Faqs() {
   )
 }
 
+// ---- gợi ý câu hỏi mới (job đêm gom) -------------------------------------------------------------
+
+const REASON: Record<FaqSuggestion['reason'], { text: string; color: string }> = {
+  FALLBACK: { text: 'Bot chưa hiểu', color: 'red' }, FLAGGED: { text: 'Bị đánh dấu sai', color: 'orange' },
+  DISLIKED: { text: 'Khách chưa hài lòng', color: 'volcano' },
+}
+
+function Suggestions() {
+  const { data = [], isLoading } = useQuery({ queryKey: ['chatbot-suggestions'], queryFn: chatbotApi.suggestions })
+  const keys = [['chatbot-suggestions'], ['chatbot-faqs']]
+  const refresh = useAction(() => chatbotApi.refreshSuggestions(30), keys)
+  const ignore = useAction(chatbotApi.ignoreSuggestion, keys, 'Đã bỏ qua')
+  const accept = useAction((v: ChatbotFaqPayload & { id: number }) => chatbotApi.acceptSuggestion(v.id, v), keys, 'Đã thêm vào câu hỏi thường gặp')
+  const [edit, setEdit] = useState<FaqSuggestion | null>(null)
+
+  return (
+    <>
+      <Alert type="info" showIcon icon={<BulbOutlined />} style={{ marginBottom: 12 }}
+        message="Mỗi đêm (2:15) hệ thống gom các câu khách hỏi mà bot chưa trả lời được, bị đánh dấu sai hoặc khách chưa hài lòng — câu giống nhau gộp một. Thêm câu trả lời để bot trả lời đúng lần sau. Job cũng dọn lịch sử chat cũ hơn 90 ngày." />
+      <Space style={{ marginBottom: 12 }}>
+        <Button icon={<SyncOutlined spin={refresh.isPending} />} loading={refresh.isPending}
+          onClick={() => refresh.mutate(undefined, { onSuccess: (r) => void r })}>Gom ngay (30 ngày gần nhất)</Button>
+        {refresh.data && <span className="a-muted small">{refresh.data.newSuggestions} gợi ý mới · {refresh.data.updatedSuggestions} cập nhật · {refresh.data.deletedMessages} tin cũ đã dọn</span>}
+      </Space>
+      <Table<FaqSuggestion> rowKey="id" size="small" loading={isLoading} dataSource={data} scroll={{ x: 800 }}
+        locale={{ emptyText: 'Chưa có gợi ý — bot đang trả lời tốt' }}
+        columns={[
+          { title: 'Khách hỏi', dataIndex: 'question', render: (v) => <b>{v}</b> },
+          { title: 'Số lần', dataIndex: 'askCount', align: 'center', width: 80, sorter: (a, b) => a.askCount - b.askCount },
+          { title: 'Lý do', dataIndex: 'reason', render: (v: FaqSuggestion['reason']) => <Tag color={REASON[v].color}>{REASON[v].text}</Tag> },
+          { title: 'Lần cuối', dataIndex: 'lastAsked', render: dateTime, width: 140 },
+          {
+            title: '', width: 210, render: (_, s) => (
+              <Space>
+                <Button size="small" type="primary" icon={<PlusOutlined />} onClick={() => setEdit(s)}>Thêm câu trả lời</Button>
+                <Button size="small" onClick={() => ignore.mutate(s.id)}>Bỏ qua</Button>
+              </Space>
+            ),
+          },
+        ]} />
+      <Modal open={!!edit} width={600} title="Thêm vào câu hỏi thường gặp" footer={null} onCancel={() => setEdit(null)} destroyOnHidden>
+        <Form layout="vertical" initialValues={{ question: edit?.question }}
+          onFinish={(v) => accept.mutate({ ...v, id: edit!.id }, { onSuccess: () => setEdit(null) })}>
+          <Form.Item name="question" label="Câu hỏi" rules={[{ required: true }]}><Input maxLength={255} /></Form.Item>
+          <Form.Item name="answer" label="Câu trả lời của bot" rules={[{ required: true, message: 'Nhập câu trả lời' }]}>
+            <Input.TextArea rows={4} maxLength={2000} showCount />
+          </Form.Item>
+          <Form.Item name="keywords" label="Từ khóa (cách nhau bởi dấu phẩy)"><Input maxLength={500} /></Form.Item>
+          <Form.Item name="category" label="Nhóm"><Input maxLength={50} /></Form.Item>
+          <Button type="primary" htmlType="submit" block loading={accept.isPending}>Thêm</Button>
+        </Form>
+      </Modal>
+    </>
+  )
+}
+
 // ---- thống kê -----------------------------------------------------------------------------------
 
 function StatsView({ stats }: { stats?: Awaited<ReturnType<typeof chatbotApi.stats>> }) {
@@ -204,6 +270,35 @@ function StatsView({ stats }: { stats?: Awaited<ReturnType<typeof chatbotApi.sta
         <Col xs={12} md={6}><Card size="small"><Tooltip title={`${stats.inputTokens.toLocaleString()} token gửi lên · ${stats.outputTokens.toLocaleString()} token trả về (giá Haiku 5.5)`}>
           <Statistic title="Chi phí AI ước tính" value={stats.estimatedCostUsd} precision={4} prefix="$"
             suffix={<span className="a-muted small">· {stats.flagged} câu bị đánh dấu sai</span>} /></Tooltip></Card></Col>
+      </Row>
+      <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
+        <Col xs={24} md={16}>
+          <Card size="small" title={<><ShoppingCartOutlined /> Chatbot giúp bán hàng</>}>
+            <Row gutter={16}>
+              {[
+                { label: 'Lần gợi ý món', value: stats.suggestionMessages },
+                { label: 'Khách thêm vào giỏ', value: stats.addedToCart, pct: stats.suggestionMessages ? Math.round(stats.addedToCart * 100 / stats.suggestionMessages) : 0 },
+                { label: 'Thành đơn', value: stats.ordered, pct: stats.conversionRate },
+              ].map((s) => (
+                <Col span={8} key={s.label}>
+                  <Statistic title={s.label} value={s.value} suffix={s.pct != null && <span className="a-muted small">({s.pct}%)</span>} />
+                </Col>
+              ))}
+            </Row>
+            <div className="a-muted small" style={{ marginTop: 6 }}>Tỉ lệ chuyển đổi = số câu trả lời có gợi ý món mà khách thêm vào giỏ rồi đặt đơn / số lần gợi ý món</div>
+          </Card>
+        </Col>
+        <Col xs={24} md={8}>
+          <Card size="small" title="Khách đánh giá câu trả lời">
+            <Space size={24}>
+              <Statistic title="Hữu ích" value={stats.liked} prefix={<LikeFilled style={{ color: '#389e0d' }} />} />
+              <Statistic title="Chưa hữu ích" value={stats.disliked} prefix={<DislikeFilled style={{ color: '#cf1322' }} />} />
+            </Space>
+            {stats.liked + stats.disliked > 0 && (
+              <Progress percent={Math.round(stats.liked * 100 / (stats.liked + stats.disliked))} size="small" strokeColor="#389e0d" trailColor="#ffccc7" />
+            )}
+          </Card>
+        </Col>
       </Row>
       <Row gutter={[16, 16]}>
         <Col xs={24} md={8}>
