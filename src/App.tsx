@@ -37,6 +37,7 @@ const AuditLogsPage = lazy(() => import('@/admin/pages/AuditLogsPage').then((m) 
 const PaymentReconciliationPage = lazy(() => import('@/admin/pages/PaymentReconciliationPage').then((m) => ({ default: m.PaymentReconciliationPage })))
 const InvoicesPage = lazy(() => import('@/admin/pages/InvoicesPage').then((m) => ({ default: m.InvoicesPage })))
 const NotificationsPage = lazy(() => import('@/admin/pages/NotificationsPage').then((m) => ({ default: m.NotificationsPage })))
+const ChatbotPage = lazy(() => import('@/admin/pages/ChatbotPage').then((m) => ({ default: m.ChatbotPage })))
 const TablesPage = lazy(() => import('@/admin/pages/TablesPage').then((m) => ({ default: m.TablesPage })))
 const StaffPage = lazy(() => import('@/admin/pages/StaffPage').then((m) => ({ default: m.StaffPage })))
 const RolesPage = lazy(() => import('@/admin/pages/RolesPage').then((m) => ({ default: m.RolesPage })))
@@ -132,6 +133,7 @@ export default function App() {
                   <Route path="/admin/delivery-zones" element={<Navigate to="/admin/shipments?tab=fee" replace />} />
                   <Route path="/admin/invoices" element={<Guard perm="invoices"><InvoicesPage /></Guard>} />
                   <Route path="/admin/notifications" element={<Guard perm="notifications"><NotificationsPage /></Guard>} />
+                  <Route path="/admin/chatbot" element={<Guard perm="chatbot"><ChatbotPage /></Guard>} />
                   <Route path="/admin/tables" element={<Guard perm="tables"><TablesPage /></Guard>} />
                   <Route path="/admin/crm/customers" element={<Guard perm="crm.customers"><CustomersPage /></Guard>} />
                   <Route path="/admin/crm/interactions" element={<Guard perm="crm.interactions"><InteractionsPage /></Guard>} />

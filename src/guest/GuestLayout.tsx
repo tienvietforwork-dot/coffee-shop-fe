@@ -6,6 +6,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useCart } from './useCart'
 import { CartDrawer } from './CartDrawer'
 import { AuthModal } from './AuthModal'
+import { ChatWidget } from './ChatWidget'
 import { useGuestStore } from '@/store/guestStore'
 import { useAuthStore } from '@/store/authStore'
 import { usePerm } from '@/lib/perm'
@@ -110,6 +111,7 @@ export function GuestLayout() {
         </div>
       </footer>
 
+      <ChatWidget lifted={count > 0} />
       <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} />
       <AuthModal open={authOpen} onClose={() => setAuthOpen(false)} />
     </div>
