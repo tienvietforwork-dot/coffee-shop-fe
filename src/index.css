@@ -356,6 +356,9 @@ img {
 .g-chat-suggest { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px 0; background: var(--paper); }
 .g-chat-suggest button { border: 1px solid var(--line); background: var(--cream); color: var(--espresso); border-radius: 999px; padding: 5px 10px; font: 13px var(--sans); cursor: pointer; }
 .g-chat-suggest button:hover { border-color: var(--caramel); }
+.g-chat-rate { display: flex; gap: 2px; margin-top: 3px; }
+.g-chat-rate button { border: 0; background: transparent; color: #a8968a; cursor: pointer; padding: 2px 5px; border-radius: 6px; font-size: 13px; }
+.g-chat-rate button:hover, .g-chat-rate button.is-on { color: var(--mocha); background: var(--latte); }
 .g-chat-input { display: flex; gap: 8px; align-items: flex-end; padding: 10px 12px; background: var(--paper); border-top: 1px solid var(--line); }
 @media (max-width: 640px) {
   .g-chat-fab { right: 16px; bottom: 16px; padding: 13px; }

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { App, Button, Input, Popconfirm, Tooltip } from 'antd'
-import { CloseOutlined, DeleteOutlined, MessageOutlined, PlusOutlined, SendOutlined } from '@ant-design/icons'
+import { CloseOutlined, DeleteOutlined, DislikeFilled, DislikeOutlined, LikeFilled, LikeOutlined, MessageOutlined, PlusOutlined, SendOutlined } from '@ant-design/icons'
 import { chatbotApi, type ChatHistory, type ChatItem } from '@/api/chatbot'
 import { errorMessage } from '@/api/client'
 import { money, photoSrc } from '@/lib/format'
@@ -56,6 +56,22 @@ export function ChatWidget({ lifted }: { lifted?: boolean }) {
       message.error(errorMessage(e))
     },
   })
+  /** 👍 / 👎: bấm lại lần nữa để bỏ đánh giá */
+  const rate = (m: ChatItem, value: 1 | -1) => {
+    if (!chatSession) return
+    const next = m.rating === value ? null : value
+    qc.setQueryData<ChatHistory>(key, (h) => h && { ...h, messages: h.messages.map((x) => (x.id === m.id ? { ...x, rating: next } : x)) })
+    chatbotApi.rate(m.id, chatSession, next).catch(() => qc.invalidateQueries({ queryKey: key }))
+  }
+  /** thêm món bot gợi ý vào giỏ, báo server để đo tỉ lệ chuyển đổi */
+  const addFromChat = (m: ChatItem, coffeeId: number, name: string) =>
+    add.mutate({ coffeeId, quantity: 1 }, {
+      onSuccess: () => {
+        message.success(`Đã thêm ${name} vào giỏ`)
+        if (chatSession && m.id > 0) chatbotApi.added(m.id, chatSession, useGuestStore.getState().cartCode).catch(() => undefined)
+      },
+    })
+
   const clear = useMutation({
     mutationFn: async () => { if (chatSession) await chatbotApi.clear(chatSession) },
     onSuccess: () => { setChatSession(null); qc.removeQueries({ queryKey: ['chat'] }) },
@@ -123,9 +139,17 @@ export function ChatWidget({ lifted }: { lifted?: boolean }) {
                     </div>
                     <Button size="small" type="primary" shape="circle" icon={<PlusOutlined />} disabled={!c.available}
                       aria-label={`Thêm ${c.name} vào giỏ`}
-                      onClick={() => add.mutate({ coffeeId: c.id, quantity: 1 }, { onSuccess: () => message.success(`Đã thêm ${c.name} vào giỏ`) })} />
+                      onClick={() => addFromChat(m, c.id, c.name)} />
                   </div>
                 ))}
+              </div>
+            )}
+            {m.role === 'BOT' && m.id > 0 && (
+              <div className="g-chat-rate">
+                <Tooltip title="Hữu ích"><button aria-label="Hữu ích" className={m.rating === 1 ? 'is-on' : ''} onClick={() => rate(m, 1)}>
+                  {m.rating === 1 ? <LikeFilled /> : <LikeOutlined />}</button></Tooltip>
+                <Tooltip title="Chưa hữu ích"><button aria-label="Chưa hữu ích" className={m.rating === -1 ? 'is-on' : ''} onClick={() => rate(m, -1)}>
+                  {m.rating === -1 ? <DislikeFilled /> : <DislikeOutlined />}</button></Tooltip>
               </div>
             )}
           </div>

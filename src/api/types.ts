@@ -450,11 +450,27 @@ export interface CustomerLookup {
   }[]
 }
 
+export interface DashboardKpi { orders: number; completed: number; cancelled: number; revenue: number; avgOrderValue: number }
+export interface DashboardTopCoffee { coffeeId: number; name: string; quantity: number }
+/** Tổng quan vận hành: hôm nay vs hôm qua, kênh, giờ, đơn chờ lâu, bàn, giao hàng, ca thu ngân, nhân viên, cảnh báo */
 export interface Dashboard {
   todayOrders: number
   todayRevenue: number
   activeOrders: number
-  topCoffeesThisWeek: { coffeeId: number; name: string; quantity: number }[]
+  topCoffeesThisWeek: DashboardTopCoffee[]
+  today: DashboardKpi
+  yesterday: DashboardKpi
+  channels: { channel: OrderChannel; orders: number; revenue: number }[]
+  activeByStatus: Record<string, number>
+  hours: { hour: number; today: number; yesterday: number }[]
+  lateOrders: { id: number; orderCode: string; status: OrderStatus; channel: OrderChannel; tableNo?: string; waitingMinutes: number }[]
+  tables: { total: number; occupied: number }
+  delivery: { waiting: number; delivering: number; deliveredToday: number }
+  cashShift?: CashShift | null
+  staffing: { scheduled: number; working: number; late: number; absent: number; workingNames: string[] }
+  alerts: { soldOutCoffees: string[]; openIncidents: number; refundPending: number; failedNotifications: number; failedInvoices: number }
+  topCoffeesToday: DashboardTopCoffee[]
+  generatedAt: string
 }
 
 export interface DeliveryAddress {
