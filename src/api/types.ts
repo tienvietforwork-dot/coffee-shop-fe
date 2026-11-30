@@ -99,6 +99,12 @@ export interface Category {
   description?: string
   productType: CategoryProductType
   displayOrder: number
+  /** số cà phê theo trạng thái (0 = danh mục trống, xóa được) */
+  coffeeCount?: number
+  availableCount?: number
+  soldOutCount?: number
+  hiddenCount?: number
+  discontinuedCount?: number
 }
 
 export type CategoryProductType = 'DRINK' | 'FOOD' | 'ADD_ON'
@@ -194,6 +200,14 @@ export interface Staff {
   email?: string
   hireDate?: string
   workStatus: WorkStatus
+  /** chỉ có ở danh sách nhân viên: tài khoản liên kết + role, ca tháng này, số đơn đã xử lý trong tháng */
+  username?: string | null
+  roles?: string[] | null
+  accountActive?: boolean | null
+  monthShifts?: number | null
+  monthWorked?: number | null
+  monthLate?: number | null
+  monthOrders?: number | null
 }
 
 export interface DiningTable {
@@ -204,7 +218,25 @@ export interface DiningTable {
   area?: string
   capacity?: number
   status: TableStatus
+  /** chỉ có ở danh sách bàn: đơn đang mở tại bàn và đơn tại bàn hôm nay */
+  openOrders?: number | null
+  openAmount?: number | null
+  todayOrders?: number | null
+  todayRevenue?: number | null
 }
+
+/** thống kê lượt khách của một bàn trong khoảng ngày (lượt suy ra từ đơn tại bàn) */
+export interface TableStat {
+  tableId: number; tableNo: string; floor?: string; area?: string; capacity?: number
+  sessions: number
+  /** số lượt đã xong, có tính thời gian ngồi */
+  timedSessions: number
+  avgMinutes?: number | null; longestMinutes?: number | null
+  revenue: number; avgRevenue: number
+  /** giờ có nhiều lượt bắt đầu nhất (0–23) */
+  busiestHour?: number | null
+}
+export interface TableStats { from: string; to: string; tables: TableStat[] }
 
 export interface CartItem {
   id: number
@@ -547,10 +579,10 @@ export interface InvoiceSettings {
 export interface InvoiceBuyer {
   buyerName?: string; buyerCompany?: string; buyerTaxCode?: string; buyerAddress?: string; buyerEmail?: string; buyerPhone?: string; buyerIdNumber?: string
 }
-export interface NotificationTemplate { code: string; name: string; enabled: boolean; znsTemplateId?: string; smsContent: string; smsFallback: boolean; updatedBy?: string }
+export interface NotificationTemplate { code: string; name: string; enabled: boolean; znsTemplateId?: string; smsContent: string; smsFallback: boolean; emailEnabled: boolean; updatedBy?: string }
 export interface NotificationMessage {
-  id: number; orderCode?: string; templateCode: string; phone: string; status: 'PENDING' | 'SENT' | 'DELIVERED' | 'FAILED'
-  channel?: 'ZNS' | 'SMS'; content?: string; attempts: number; providerRef?: string; error?: string; sentAt?: string; createdAt: string
+  id: number; orderCode?: string; templateCode: string; phone: string; email?: string; status: 'PENDING' | 'SENT' | 'DELIVERED' | 'FAILED'
+  channel?: 'ZNS' | 'SMS' | 'EMAIL'; content?: string; attempts: number; providerRef?: string; error?: string; sentAt?: string; createdAt: string
 }
 
 export type SubscriptionFrequency = 'DAILY' | 'WEEKLY'

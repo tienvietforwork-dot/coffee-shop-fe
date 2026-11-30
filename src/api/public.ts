@@ -37,6 +37,8 @@ export const publicApi = {
     paymentMethod: PaymentMethod
     voucherCode?: string
     note?: string
+    /** nhận thông báo đơn qua email */
+    customerEmail?: string
   }) => apiClient.post<Order>('/public/checkout', body).then((r) => r.data),
 
   order: (code: string) => apiClient.get<Order>(`/public/orders/${code}`).then((r) => r.data),

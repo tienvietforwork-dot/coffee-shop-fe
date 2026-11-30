@@ -14,11 +14,14 @@ interface GuestState {
   /** Last contact details, pre-filled at checkout. */
   name: string
   phone: string
+  /** email nhận thông báo đơn (không bắt buộc) */
+  email: string
   setCart: (code: string | null) => void
   setTable: (qr: string | null, no: string | null) => void
   addOrder: (code: string) => void
   setContact: (name: string, phone: string) => void
   setVoucher: (code: string | null) => void
+  setEmail: (email: string) => void
 }
 
 export const useGuestStore = create<GuestState>()(
@@ -31,12 +34,14 @@ export const useGuestStore = create<GuestState>()(
       voucherCode: null,
       name: '',
       phone: '',
+      email: '',
       setCart: (cartCode) => set({ cartCode }),
       setTable: (tableQr, tableNo) => set({ tableQr, tableNo }),
       addOrder: (code) =>
         set((s) => ({ orders: [{ code, at: new Date().toISOString() }, ...s.orders.filter((o) => o.code !== code)].slice(0, 20) })),
       setContact: (name, phone) => set({ name, phone }),
       setVoucher: (voucherCode) => set({ voucherCode }),
+      setEmail: (email) => set({ email }),
     }),
     { name: 'coffeeholic-guest' },
   ),

@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Form, Input, InputNumber, Modal, Popconfirm, Segmented, Select, Space, Switch, Table, Tag } from 'antd'
-import { PlusOutlined } from '@ant-design/icons'
+import { PlusOutlined, SearchOutlined } from '@ant-design/icons'
+import { matches } from '@/lib/search'
 import { coreApi, type UserPayload } from '@/api/core'
 import { authApi } from '@/api/auth'
 import type { User } from '@/api/types'
@@ -24,15 +25,21 @@ export function UsersPage() {
   const save = useAction((v: UserPayload & { id?: number }) => (v.id ? coreApi.updateUser(v.id, v) : coreApi.createUser(v)), [['users'], ['roles']])
   const del = useAction(coreApi.deleteUser, [['users'], ['roles']], 'Đã xóa')
 
-  const rows = data.filter((u) => filter === 'ALL' || (u.roles as string[]).includes(filter))
+  const [keyword, setKeyword] = useState('')
+  const rows = data.filter((u) => (filter === 'ALL' || (u.roles as string[]).includes(filter))
+    && matches(keyword, u.username, u.fullName, u.email, u.phone, u.staffName, u.customerName))
   const linkedStaff = new Set(data.filter((u) => u.staffId && u.id !== edit?.id).map((u) => u.staffId))
 
   return (
     <>
       <PageHeader title="Tài khoản" subtitle="Mỗi tài khoản có role (Quản lý / Nhân viên / Khách hàng); quyền chi tiết của role chỉnh ở màn Phân quyền"
         extra={<Button type="primary" icon={<PlusOutlined />} onClick={() => setEdit({ roles: ['STAFF'], active: true })}>Tạo tài khoản</Button>} />
-      <Segmented style={{ marginBottom: 12 }} value={filter} onChange={(v) => setFilter(v as string)}
-        options={[{ value: 'ALL', label: 'Tất cả' }, ...roles.map((r) => ({ value: r.code, label: `${r.name} (${r.userCount})` }))]} />
+      <Space wrap style={{ marginBottom: 12 }}>
+        <Input allowClear prefix={<SearchOutlined />} placeholder="Tên đăng nhập, họ tên, email, SĐT" style={{ width: 260 }}
+          value={keyword} onChange={(e) => setKeyword(e.target.value)} />
+        <Segmented value={filter} onChange={(v) => setFilter(v as string)}
+          options={[{ value: 'ALL', label: 'Tất cả' }, ...roles.map((r) => ({ value: r.code, label: `${r.name} (${r.userCount})` }))]} />
+      </Space>
       <Table rowKey="id" loading={isLoading} dataSource={rows}
         columns={[
           { title: 'Tên đăng nhập', dataIndex: 'username', render: (v, u) => <><b>{v}</b>{u.id === me?.id && <Tag style={{ marginLeft: 6 }}>Bạn</Tag>}</> },

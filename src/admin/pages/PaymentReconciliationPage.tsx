@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Card, Col, DatePicker, Form, Input, Modal, Row, Segmented, Select, Space, Statistic, Table, Tag, Tooltip } from 'antd'
-import { ReloadOutlined } from '@ant-design/icons'
+import { ReloadOutlined, SearchOutlined } from '@ant-design/icons'
 import dayjs, { type Dayjs } from 'dayjs'
 import { coreApi } from '@/api/core'
 import type { PaymentTransaction } from '@/api/types'
 import { PAYMENT_METHOD, PAYMENT_STATUS, dateTime, money } from '@/lib/format'
+import { matches } from '@/lib/search'
 import { PageHeader } from '../components/PageHeader'
 import { useAction } from '../components/useCrud'
 import { RefundPendingCard } from '../components/RefundPendingCard'
@@ -30,6 +31,8 @@ export function PaymentReconciliationPage() {
   const requery = useAction(coreApi.requeryTransaction, keys, 'Đã truy vấn VNPAY')
   const reconcile = useAction((v: { id: number; note?: string }) => coreApi.reconcileTransaction(v.id, v.note), keys, 'Đã đánh dấu đối soát')
   const [marking, setMarking] = useState<PaymentTransaction | null>(null)
+  const [keyword, setKeyword] = useState('')
+  const rows = data.filter((t) => matches(keyword, t.txnRef, t.orderCode, t.providerTxnNo, t.bankCode))
 
   const pays = data.filter((t) => t.type === 'PAY')
   const collected = pays.filter((t) => t.status === 'SUCCESS').reduce((s, t) => s + t.amount, 0)
@@ -46,12 +49,14 @@ export function PaymentReconciliationPage() {
         <Col xs={12} md={6}><Card><Statistic title="Cần xem lại" value={data.filter((t) => t.mismatch).length} valueStyle={{ color: data.some((t) => t.mismatch) ? '#cf1322' : undefined }} /></Card></Col>
       </Row>
       <Space wrap style={{ marginBottom: 12 }}>
+        <Input allowClear prefix={<SearchOutlined />} placeholder="Mã GD, mã đơn, mã VNPAY, ngân hàng" style={{ width: 260 }}
+          value={keyword} onChange={(e) => setKeyword(e.target.value)} />
         <DatePicker.RangePicker value={range} onChange={(v) => v && setRange([v[0]!, v[1]!])} format="DD/MM/YYYY" allowClear={false} />
         <Select allowClear placeholder="Trạng thái" style={{ width: 160 }} value={status} onChange={setStatus}
           options={Object.entries(TX_STATUS).map(([k, v]) => ({ value: k, label: v.text }))} />
         <Segmented value={mismatch ? 'diff' : 'all'} onChange={(v) => setMismatch(v === 'diff')} options={[{ value: 'all', label: 'Tất cả' }, { value: 'diff', label: 'Chỉ giao dịch lệch' }]} />
       </Space>
-      <Table<PaymentTransaction> rowKey="id" size="small" loading={isLoading} dataSource={data} scroll={{ x: 1200 }}
+      <Table<PaymentTransaction> rowKey="id" size="small" loading={isLoading} dataSource={rows} scroll={{ x: 1200 }}
         columns={[
           { title: 'Mã GD (TxnRef)', dataIndex: 'txnRef', render: (v, t) => <><b>{v}</b><div className="a-muted small">{t.type === 'PAY' ? 'Thanh toán' : 'Hoàn tiền'} · {dateTime(t.createdAt)}</div></> },
           { title: 'Đơn', dataIndex: 'orderCode' },

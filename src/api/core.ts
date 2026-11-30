@@ -5,7 +5,7 @@ import type {
   Order, OrderChannel, OrderStatus, OrderStatusChange, OrderType, Payment, PaymentMethod, PriceQuote, Recipe, Shipment, ShipmentStatus,
   Staff, TableBoard, TableStatus, User, WorkStatus,
   CashShift, WorkShift, ShiftAssignment, Timesheet, AuditLog, PaymentTransaction, DeliverySettings, DeliveryArea, ShipmentEvent, ShipperStat, RoutePlan, ScheduleRow, Subscription, SubscriptionPayload, SubscriptionStatus,
-  Invoice, InvoiceBuyer, InvoiceSettings, NotificationTemplate, NotificationMessage,
+  Invoice, InvoiceBuyer, InvoiceSettings, NotificationTemplate, NotificationMessage, TableStats,
 } from './types'
 
 const get = <T,>(url: string, params?: object) => apiClient.get<T>(url, { params }).then((r) => r.data)
@@ -130,6 +130,7 @@ export const coreApi = {
   deleteStaff: (id: number) => del(`/staff/${id}`),
 
   tables: () => get<DiningTable[]>('/tables'),
+  tableStats: (p: { from: string; to: string }) => get<TableStats>('/tables/stats', p),
   createTable: (b: TablePayload) => post<DiningTable>('/tables', b),
   updateTable: (id: number, b: TablePayload) => put<DiningTable>(`/tables/${id}`, b),
   regenerateQr: (id: number) => post<DiningTable>(`/tables/${id}/regenerate-qr`),
