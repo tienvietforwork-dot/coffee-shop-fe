@@ -22,6 +22,9 @@ interface GuestState {
   setContact: (name: string, phone: string) => void
   setVoucher: (code: string | null) => void
   setEmail: (email: string) => void
+  /** phiên chat với chatbot (lịch sử lưu ở server theo mã này) */
+  chatSession: string | null
+  setChatSession: (code: string | null) => void
 }
 
 export const useGuestStore = create<GuestState>()(
@@ -42,6 +45,8 @@ export const useGuestStore = create<GuestState>()(
       setContact: (name, phone) => set({ name, phone }),
       setVoucher: (voucherCode) => set({ voucherCode }),
       setEmail: (email) => set({ email }),
+      chatSession: null,
+      setChatSession: (chatSession) => set({ chatSession }),
     }),
     { name: 'coffeeholic-guest' },
   ),

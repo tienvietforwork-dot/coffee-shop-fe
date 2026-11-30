@@ -8,7 +8,7 @@ import {
   GiftOutlined, TagsOutlined, FundOutlined, LineChartOutlined, LogoutOutlined, ArrowLeftOutlined,
   SafetyCertificateOutlined, KeyOutlined, StarOutlined, SwapOutlined,
   DollarOutlined, ScheduleOutlined, FileSearchOutlined,
-  CreditCardOutlined, FileTextOutlined, NotificationOutlined, SearchOutlined, NodeIndexOutlined, SyncOutlined,
+  CreditCardOutlined, FileTextOutlined, NotificationOutlined, SearchOutlined, NodeIndexOutlined, SyncOutlined, RobotOutlined,
 } from '@ant-design/icons'
 import type { ReactNode } from 'react'
 import { useAuthStore } from '@/store/authStore'
@@ -38,6 +38,7 @@ const GROUPS: { label: string; icon: ReactNode; items: Entry[] }[] = [
       { key: '/admin/subscriptions', icon: <SyncOutlined />, label: 'Gói giao định kỳ', perm: P.SUBSCRIPTIONS },
       { key: '/admin/incidents', icon: <WarningOutlined />, label: 'Sự cố đơn hàng', perm: P.INCIDENTS },
       { key: '/admin/notifications', icon: <NotificationOutlined />, label: 'Thông báo Zalo / SMS / Email', perm: P.NOTIFICATIONS },
+      { key: '/admin/chatbot', icon: <RobotOutlined />, label: 'Chatbot', perm: P.CHATBOT },
       { key: '/admin/tables', icon: <TableOutlined />, label: 'Bàn & mã QR', perm: P.TABLES },
     ],
   },
