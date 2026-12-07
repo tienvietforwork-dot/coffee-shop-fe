@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Avatar, Button, Dropdown, Form, Input, Modal, Select, Space, Table, Tag } from 'antd'
+import { Avatar, Button, Dropdown, Form, Input, Modal, Popconfirm, Select, Space, Table, Tag } from 'antd'
 import { PlusOutlined, DownOutlined, ExperimentOutlined, PrinterOutlined } from '@ant-design/icons'
 import { coreApi, type CoffeePayload } from '@/api/core'
 import type { Coffee, CoffeeStatus } from '@/api/types'
@@ -35,6 +35,7 @@ export function CoffeesPage() {
     [['coffees'], ['menu'], ['merch-coffees'], ['merch-bundles'], ['merch-public-bundles']],
   )
   const setStatus = useAction((v: { id: number; status: CoffeeStatus }) => coreApi.setCoffeeStatus(v.id, v.status), [['coffees'], ['menu']], 'Đã cập nhật')
+  const remove = useAction(coreApi.deleteCoffee, [['coffees'], ['menu'], ['merch-coffees'], ['merch-bundles'], ['merch-public-bundles']], 'Đã xóa')
 
   const rows = useMemo(() => data.filter((c) => (!cat || c.categoryId === cat)
     && (!statusFilter || (statusFilter === 'AUTO_SOLD_OUT' ? c.autoSoldOut && c.status === 'SOLD_OUT' : c.status === statusFilter))
@@ -81,10 +82,16 @@ export function CoffeesPage() {
             </>,
           },
           {
-            title: '', width: 180, render: (_, c) => (
+            title: '', width: 240, render: (_, c) => (
               <Space>
                 <Button size="small" icon={<ExperimentOutlined />} onClick={() => setRecipeFor({ coffee: c, edit: false })}>Công thức</Button>
                 {isAdmin && <Button size="small" onClick={() => setEdit(c)}>Sửa</Button>}
+                {isAdmin && (
+                  <Popconfirm title={`Xóa ${c.name}?`} description="Món sẽ biến khỏi thực đơn; đơn hàng cũ vẫn giữ nguyên." okText="Xóa"
+                    okButtonProps={{ danger: true }} cancelText="Hủy" onConfirm={() => remove.mutate(c.id)}>
+                    <Button size="small" danger>Xóa</Button>
+                  </Popconfirm>
+                )}
               </Space>
             ),
           },
