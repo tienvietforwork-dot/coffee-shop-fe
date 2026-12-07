@@ -54,14 +54,13 @@ export const publicApi = {
   addressSuggest: (q: string, area?: { ward?: string; province?: string }) =>
     apiClient.get<string[]>('/public/address-suggest', { params: { q, ...area } }).then((r) => r.data),
 
-  // Invoice endpoints are not present in the BE snapshot supplied on 27/10.
   invoices: (code: string) => apiClient.get<Array<Record<string, any>>>(`/public/orders/${encodeURIComponent(code)}/invoices`).then((r) => r.data),
 
-  requestInvoice: (code: string, buyer: object) => apiClient.post<Record<string, any>>(`/public/orders/${encodeURIComponent(code)}/invoices`, buyer).then((r) => r.data),
+  requestInvoice: (code: string, buyer: object) => apiClient.post<Record<string, any>>(`/public/orders/${encodeURIComponent(code)}/invoice-request`, buyer).then((r) => r.data),
 
   // Payment URL must be generated and signed by Backend, never by the browser.
   pay: (code: string) => apiClient.post<{ paymentUrl: string }>(`/public/orders/${encodeURIComponent(code)}/pay`).then((r) => r.data),
 
   // Return parameters are sent to Backend for verification; frontend must not trust raw status.
-  paymentReturn: (search: string) => apiClient.get<Record<string, any> & { orderCode: string }>(`/public/payments/return${search.startsWith('?') ? search : '?' + search}`).then((r) => r.data),
+  paymentReturn: (search: string) => apiClient.get<Record<string, any> & { orderCode: string }>(`/public/payments/vnpay/return${search.startsWith('?') ? search : '?' + search}`).then((r) => r.data),
 }
