@@ -119,10 +119,10 @@ export const coreApi = {
   requeryTransaction: (id: number) => post<PaymentTransaction>(`/payment-transactions/${id}/requery`),
   reconcileTransaction: (id: number, note?: string) => post<PaymentTransaction>(`/payment-transactions/${id}/reconcile`, { note }),
 
-  auditLogs: (p: { from: string; to: string; username?: string; module?: string; failed?: boolean; keyword?: string; page?: number; size?: number }) =>
+  auditLogs: (p: { from: string; to: string; username?: string; module?: string; failed?: boolean; keyword?: string; entityId?: string; page?: number; size?: number }) =>
     get<{ items: AuditLog[]; total: number }>('/audit-logs', p),
   auditFilters: () => get<{ usernames: string[]; modules: string[] }>('/audit-logs/filters'),
-  auditExcel: (p: { from: string; to: string; username?: string; module?: string; failed?: boolean; keyword?: string }) => download('/audit-logs/export.xlsx', p),
+  auditExcel: (p: { from: string; to: string; username?: string; module?: string; failed?: boolean; keyword?: string; entityId?: string }) => download('/audit-logs/export.xlsx', p),
 
   staff: () => get<Staff[]>('/staff'),
   createStaff: (b: StaffPayload) => post<Staff>('/staff', b),
