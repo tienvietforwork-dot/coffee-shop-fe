@@ -78,6 +78,8 @@ export const coreApi = {
   createCoffee: (b: CoffeePayload) => post<Coffee>('/coffees', b),
   updateCoffee: (id: number, b: CoffeePayload) => put<Coffee>(`/coffees/${id}`, b),
   setCoffeeStatus: (id: number, status: CoffeeStatus) => patch<Coffee>(`/coffees/${id}/status`, { status }),
+  /** Xóa mềm (del_flag): món biến khỏi thực đơn, đơn cũ vẫn giữ tên món. */
+  deleteCoffee: (id: number) => del(`/coffees/${id}`),
   activeRecipes: () => get<Recipe[]>('/recipes'),
   recipes: (coffeeId: number) => get<Recipe[]>(`/coffees/${coffeeId}/recipes`),
   createRecipe: (coffeeId: number, b: RecipePayload) => post<Recipe>(`/coffees/${coffeeId}/recipes`, b),
