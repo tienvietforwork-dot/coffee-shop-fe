@@ -29,7 +29,7 @@ export function MerchandisingSections() {
   }
   if (!placements.data?.length && !bundles.data?.length && !personalized.data?.length && !scheduled.data?.length) return null
   return <section className="g-container merch-home" aria-label="Sản phẩm tuyển chọn và combo">
-    {!!scheduled.data?.length && <section className="merch-section"><div className="merch-section-title"><div><h2>Theo lịch hôm nay</h2></div><span className="merch-count">Lựa chọn theo thời điểm</span></div><div className="g-grid">{scheduled.data.map(row=>{const c=coffees.get(row.coffeeId);return c?<div key={row.id} className="merch-item"><CoffeeCard coffee={c} soldOut={!c.available} onPick={()=>setPicked(c)} onQuickAdd={()=>setPicked(c)}/><span className="merch-item-caption">{row.name}</span></div>:null})}</div></section>}
+    {!!scheduled.data?.some(row => row.coffeeId != null) && <section className="merch-section"><div className="merch-section-title"><div><h2>Theo lịch hôm nay</h2></div><span className="merch-count">Lựa chọn theo thời điểm</span></div><div className="g-grid">{scheduled.data.filter(row => row.coffeeId != null).map(row=>{const c=coffees.get(row.coffeeId!);return c?<div key={row.id} className="merch-item"><CoffeeCard coffee={c} soldOut={!c.available} onPick={()=>setPicked(c)} onQuickAdd={()=>setPicked(c)}/><span className="merch-item-caption">{row.name}</span></div>:null})}</div></section>}
     {sections.map(section => {
       const rows = (placements.data ?? []).filter(p => p.section === section && p.visibleNow
         && coffees.get(p.coffee.id)?.available)

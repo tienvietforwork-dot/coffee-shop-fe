@@ -1,6 +1,6 @@
 import apiClient from './client'
 export type RecommendationType='PRODUCT'|'CATEGORY'|'SIMILAR'
-export type RecommendationRule={id:number;name:string;type:RecommendationType;anchorCoffeeId:number;anchorName:string;targetCoffeeId:number|null;targetName:string|null;priority:number;status:string;impressions:number;clicks:number;addToCart:number}
+export type RecommendationRule={id:number;name:string;type:RecommendationType;anchorCoffeeId:number;anchorName:string;targetCoffeeId:number|null;targetName:string|null;priority:number;status:string;visibleNow?:boolean;impressions:number;clicks:number;addToCart:number}
 export type RecommendationPayload={name:string;type:RecommendationType;anchorCoffeeId:number;targetCoffeeId:number|null;priority:number}
 export type RecommendationItem={ruleId:number;coffeeId:number;coffeeName:string;price:number;imageUrl?:string|null;description?:string|null;reason:string;priority:number}
 const base='/stats/recommendation'
