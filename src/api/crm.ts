@@ -1,25 +1,11 @@
-<<<<<<< HEAD
 import crmClient from './crmClient'
-=======
-import apiClient from './client'
-
-/*
- * app-crm API. Every endpoint lives under /api/v1 on app-crm; the gateway (nginx / Vite proxy)
- * maps /api/crm/* -> app-crm /api/*, so the client calls /crm/v1/...
- * Types mirror the DTOs in app-crm (com.coffeeshop.crm.dto.*) — keep them in sync with that module.
- */
->>>>>>> main
 
 export type InteractionChannel = 'CALL' | 'CHAT' | 'EMAIL' | 'IN_STORE' | 'NOTE'
 export type InteractionStatus = 'OPEN' | 'FOLLOW_UP' | 'CLOSED'
 export type FeedbackStatus = 'NEW' | 'IN_PROGRESS' | 'ESCALATED' | 'RESOLVED' | 'CLOSED'
-export type FeedbackCategory = 'COMPLAINT' | 'SUGGESTION' | 'PRAISE'
-export type FeedbackIssueType = 'PRODUCT' | 'SERVICE' | 'DELIVERY' | 'PAYMENT' | 'OTHER'
 export type Sentiment = 'POSITIVE' | 'NEUTRAL' | 'NEGATIVE'
-export type Satisfaction = 'SATISFIED' | 'UNSATISFIED'
-export type GroupType = 'AUTOMATIC' | 'MANUAL'
+export type GroupCriteria = 'SPENDING' | 'FREQUENCY' | 'RECENCY' | 'FAVORITE_COFFEE' | 'PURCHASED_COFFEE' | 'MANUAL'
 
-<<<<<<< HEAD
 // Nhãn hiển thị thống nhất cho enum phản hồi; giá trị API/database vẫn giữ nguyên để tương thích.
 export const CRM_FEEDBACK_LABELS = {
   issueType: { PRODUCT: 'Sản phẩm', SERVICE: 'Dịch vụ', DELIVERY: 'Giao hàng', PAYMENT: 'Thanh toán', OTHER: 'Khác', UNCLASSIFIED: 'Chưa phân loại' },
@@ -34,27 +20,6 @@ export function crmFeedbackLabel(group: keyof typeof CRM_FEEDBACK_LABELS, value?
 }
 
 export interface CustomerSummary {
-=======
-/** Spring Data page as serialized by app-crm. */
-export interface Page<T> {
-  content: T[]
-  totalElements: number
-  totalPages: number
-  number: number
-  size: number
-}
-
-interface Audit {
-  createdBy?: string
-  createdAt?: string
-  updatedBy?: string
-  updatedAt?: string
-}
-
-// ---------- Customers ----------
-
-export interface Customer extends Audit {
->>>>>>> main
   id: number
   fullName?: string
   phone: string
@@ -64,7 +29,6 @@ export interface Customer extends Audit {
   description?: string
   loyaltyPoints: number
   registeredAt: string
-<<<<<<< HEAD
   orderCount?: number
   totalSpent?: number
   lastOrderAt?: string
@@ -86,146 +50,25 @@ export interface Interaction {
   outcome?: string
   visibleToCustomer?: boolean
   customerReadAt?: string
-=======
-  groups: string[]
 }
 
-export interface CustomerPayload {
-  fullName?: string
-  phone: string
-  email?: string
-  dateOfBirth?: string
-  gender?: string
-  description?: string
->>>>>>> main
-}
-
-export interface CustomerAddress extends Audit {
-  id: number
-  customerId: number
-  label?: string
-  recipientName: string
-  recipientPhone: string
-  address: string
-  isDefault: boolean
-}
-
-export interface CustomerAddressPayload {
-  label?: string
-  recipientName: string
-  recipientPhone: string
-  address: string
-  isDefault?: boolean
-}
-
-export interface Customer360 {
-  profile: {
-    id: number
-    fullName?: string
-    phone: string
-    email?: string
-    dateOfBirth?: string
-    gender?: string
-    description?: string
-    loyaltyPoints: number
-    registeredAt: string
-    addresses: { id: number; label?: string; recipientName: string; recipientPhone: string; address: string; isDefault: boolean }[]
-    groups: string[]
-  }
-  metrics: {
-    totalSpend: number
-    totalOrders: number
-    averageOrderValue: number
-    ordersLast30Days: number
-    lastOrderAt?: string
-    favoriteCoffee?: string
-    favoriteCategory?: string
-  }
-  recentOrders: { orderCode: string; status: string; totalAmount: number; orderedAt: string; items?: string }[]
-  recentInteractions: {
-    id: number; channel: InteractionChannel; status: InteractionStatus; content?: string; note?: string
-    remindAt?: string; staffId?: number; occurredAt?: string; outcome?: string; createdAt: string
-  }[]
-  recentFeedbacks: {
-    id: number; topic?: string; issueType?: FeedbackIssueType; category?: FeedbackCategory; sentiment?: Sentiment
-    content: string; status: FeedbackStatus; escalated: boolean; resolution?: string; satisfaction?: Satisfaction
-    rating?: number; staffId?: number; topics: string[]
-    responses: { id: number; message: string; staffId?: number; sentAt: string; readAt?: string }[]
-    createdAt: string
-  }[]
-  timeline: { eventType: string; description: string; eventTime: string }[]
-  pointHistory: { id: number; pointsChange: number; reason?: string; orderCode?: string; createdAt: string }[]
-}
-
-// ---------- Interactions ----------
-
-export interface Interaction extends Audit {
-  id: number
-  customerId: number
-  channel: InteractionChannel
-  content?: string
-  occurredAt?: string
-  note?: string
-  staffId?: number
-  status: InteractionStatus
-  remindAt?: string
-  closedAt?: string
-  outcome?: string
-  visibleToCustomer: boolean
-  customerReadAt?: string
-}
-
-export interface InteractionPayload {
-  customerId: number
-  channel: InteractionChannel
-  content?: string
-  occurredAt?: string
-  note?: string
-  staffId?: number
-  remindAt?: string
-  visibleToCustomer?: boolean
-}
-
-export interface InteractionUpdatePayload {
-  channel?: InteractionChannel
-  content?: string
-  occurredAt?: string
-  outcome?: string
-  note?: string
-  staffId?: number
-  remindAt?: string
-  clearReminder?: boolean
-  visibleToCustomer?: boolean
-  status?: InteractionStatus
-}
-
-// ---------- Feedbacks ----------
-
-export interface Feedback extends Audit {
+export interface Feedback {
   id: number
   customerId: number
   customerName?: string
   customerPhone?: string
-  staffId?: number
   topic?: string
-<<<<<<< HEAD
   category?: string
   issueType?: string
-=======
-  topics: string[]
-  issueType?: FeedbackIssueType
-  category?: FeedbackCategory
->>>>>>> main
   sentiment?: Sentiment
   content: string
   status: FeedbackStatus
   escalated: boolean
   staffId?: number
   resolution?: string
-  satisfaction?: Satisfaction
-  rating?: number
+  satisfaction?: 'SATISFIED' | 'UNSATISFIED'
+  createdAt: string
   closedAt?: string
-<<<<<<< HEAD
   rating?: number
   approvalStatus?: 'NOT_REQUIRED' | 'PENDING' | 'APPROVED' | 'REJECTED'
   approvalNote?: string
@@ -288,94 +131,16 @@ export interface CustomerAddress {
   recipientPhone?: string
   address: string
   isDefault: boolean
-=======
-  approvalStatus?: string
-  approvalNote?: string
-  approvedBy?: string
-  approvedAt?: string
 }
 
-export interface FeedbackUpdatePayload {
-  staffId?: number
-  category?: FeedbackCategory
-  topic?: string
-  topics?: string[]
-  issueType?: FeedbackIssueType
-  sentiment?: Sentiment
-  status?: FeedbackStatus
-  escalated?: boolean
-  resolution?: string
-  satisfaction?: Satisfaction
-  content?: string
-  rating?: number
->>>>>>> main
-}
-
-export interface FeedbackReply extends Audit {
-  id: number
-  feedbackId: number
-  staffId?: number
-  senderType: string
-  message: string
-  sentAt: string
-  readAt?: string
-}
-
-// ---------- Groups ----------
-
-/** Automatic-group criteria (CriteriaRuleDTO). All set fields must match. */
-export interface CriteriaRule {
-  minSpend?: number
-  maxSpend?: number
-  minOrders?: number
-  inactiveDays?: number
-  favoriteCategoryId?: number
-  favoriteCoffeeId?: number
-}
-
-export interface CustomerGroup extends Audit {
+export interface CustomerGroup {
   id: number
   name: string
   description?: string
-  groupType: GroupType
-  criteriaRule?: CriteriaRule | null
+  criteriaType?: GroupCriteria
+  criteriaRule?: Record<string, unknown>
   recalculatedAt?: string
-}
-
-export interface CustomerGroupPayload {
-  name: string
-  description?: string
-  groupType: GroupType
-  criteriaRule?: CriteriaRule
-}
-
-export interface GroupMember extends Audit {
-  id: number
-  groupId: number
-  customerId: number
-  isManual: boolean
-  isExcluded: boolean
-  addedAt: string
-}
-
-// ---------- Insights ----------
-
-export interface CustomerMetric {
-  customerId: number
-  fullName?: string
-  phone: string
-  totalSpend: number
-  totalOrders: number
-  averageOrderValue: number
-  lastOrderAt?: string
-  daysSinceLastOrder?: number
-}
-
-export interface GroupMetric {
-  groupId: number
-  groupName: string
   memberCount: number
-<<<<<<< HEAD
   classificationCode?: 'REGULAR' | 'POTENTIAL' | 'VIP' | 'CHURN_RISK'
 }
 
@@ -431,6 +196,7 @@ const criteriaType = (groupType: string, rule?: Record<string, unknown>): GroupC
   if (rule?.minSpend != null || rule?.maxSpend != null) return 'SPENDING'
   if (rule?.minOrders != null) return 'FREQUENCY'
   if (rule?.inactiveDays != null || rule?.lastOrderDays != null) return 'RECENCY'
+  if (rule?.purchasedCoffeeId != null) return 'PURCHASED_COFFEE'
   return 'FAVORITE_COFFEE'
 }
 
@@ -441,6 +207,7 @@ const toUiRule = (rule: Record<string, unknown> = {}) => ({
   inactiveDays: rule.inactiveDays ?? rule.lastOrderDays,
   favoriteCategoryId: rule.favoriteCategoryId,
   favoriteCoffeeId: rule.favoriteCoffeeId,
+  purchasedCoffeeId: rule.purchasedCoffeeId,
 })
 
 const fromUiRule = (type: GroupCriteria | undefined, rule: Record<string, unknown> = {}) => {
@@ -452,6 +219,7 @@ const fromUiRule = (type: GroupCriteria | undefined, rule: Record<string, unknow
     inactiveDays: rule.inactiveDays,
     favoriteCategoryId: rule.favoriteCategoryId,
     favoriteCoffeeId: rule.favoriteCoffeeId,
+    purchasedCoffeeId: rule.purchasedCoffeeId,
   }
   return Object.fromEntries(Object.entries(raw).filter(([, v]) => v !== undefined && v !== null && v !== ''))
 }
@@ -492,6 +260,8 @@ export const crmApi = {
     return crmClient.post<{ imported: number; failed: number; errors: { row: number; message: string }[] }>('/customers/import', form, { headers: { 'Content-Type': 'multipart/form-data' } }).then((r) => r.data)
   },
   customerHistory: (id: number) => crmClient.get<{ id: number; actor: string; before: Record<string, unknown>; after: Record<string, unknown>; changedAt: string }[]>(`/customers/${id}/history`).then((r) => r.data),
+  customerAuditLog: (id: number) => crmClient.get<any[]>(`/customers/${id}/audit-log`).then((r) => r.data),
+  recentCustomerAuditLog: (limit = 100) => crmClient.get<any[]>('/customers/audit-log', { params: { limit } }).then((r) => r.data),
   mergeCustomers: (keepId: number, duplicateId: number) =>
     crmClient.post(`/customers/${keepId}/merge`, null, { params: { duplicateId } }).then((r) => r.data),
   saveCustomerAddress: (customerId: number, address: Partial<CustomerAddress>) => {
@@ -502,12 +272,20 @@ export const crmApi = {
   },
   deleteCustomerAddress: (customerId: number, addressId: number) => crmClient.delete(`/customers/${customerId}/addresses/${addressId}`),
 
-  interactions: async (params?: { customerId?: number; status?: InteractionStatus }) => {
+  referralProgram: () => crmClient.get<any>('/referrals/program').then((r) => r.data),
+  saveReferralProgram: (body: { name: string; active: boolean; referrerRewardPoints: number; referredRewardPoints: number }) => crmClient.put('/referrals/program', body).then((r) => r.data),
+  referrals: () => crmClient.get<any[]>('/referrals/records').then((r) => r.data),
+  reviewReferral: (id: number, approve: boolean, note?: string) => crmClient.patch(`/referrals/records/${id}`, { approve, note }).then((r) => r.data),
+  referralReport: () => crmClient.get<any>('/referrals/report').then((r) => r.data),
+  customerReferralInfo: () => crmClient.get<{ active: boolean; code?: string; programName?: string; referrerRewardPoints?: number; referredRewardPoints?: number }>('/customer-portal/referrals/my-code').then((r) => r.data),
+  claimReferralCode: (code: string) => crmClient.post('/customer-portal/referrals/claim', { code }).then((r) => r.data),
+  myReferrals: () => crmClient.get<any[]>('/customer-portal/referrals/mine').then((r) => r.data),
+
+  interactions: async (params?: { customerId?: number; status?: InteractionStatus; channel?: InteractionChannel; search?: string; fromDate?: string; toDate?: string }) => {
     const r = await crmClient.get<Page<Interaction> | Interaction[]>('/interactions', {
-      params: { customerId: params?.customerId, page: 0, size: 100 },
+      params: { ...params, page: 0, size: 100 },
     })
-    const rows = content(r.data).map((i) => ({ ...i, createdAt: i.createdAt ?? (i as any).occurredAt, customerName: `Khách #${i.customerId}` }))
-    return params?.status ? rows.filter((i) => i.status === params.status) : rows
+    return content(r.data).map((i) => ({ ...i, createdAt: i.createdAt ?? (i as any).occurredAt, customerName: i.customerName ?? `Khách #${i.customerId}` }))
   },
   saveInteraction: (b: Partial<Interaction> & { customerId: number; channel: InteractionChannel }) => {
     const fields = { channel: b.channel, content: b.content, note: b.note, staffId: b.staffId, remindAt: b.remindAt, outcome: b.outcome, status: b.status, visibleToCustomer: b.visibleToCustomer }
@@ -516,7 +294,10 @@ export const crmApi = {
       : crmClient.post('/interactions', { ...fields, customerId: b.customerId })
     return request.then((r) => r.data)
   },
+  assignInteractionsBatch: (b: { customerIds: number[]; staffId: number; channel: InteractionChannel; content: string; note?: string; remindAt?: string }) =>
+    crmClient.post<{ assignedCustomers: number; staffId: number; channel: InteractionChannel; remindAt?: string }>('/interactions/bulk-assign', b).then((r) => r.data),
   closeInteraction: (id: number, outcome?: string) => crmClient.post(`/interactions/${id}/close`, { outcome }).then((r) => r.data),
+  deleteInteraction: (id: number) => crmClient.delete(`/interactions/${id}`),
   dueReminders: async () => {
     const r = await crmClient.get<Page<Interaction> | Interaction[]>('/interactions/reminders', { params: { page: 0, size: 100 } })
     return content(r.data)
@@ -532,9 +313,14 @@ export const crmApi = {
     const rows = content(r.data).map((f) => ({ ...f, customerName: f.customerName ?? `Khách #${f.customerId}` }))
     return status ? rows.filter((f) => f.status === status) : rows
   },
+  feedbackById: (id: number) => crmClient.get<Feedback>(`/feedbacks/${id}`).then((r) => r.data),
   feedbackSatisfactionMetrics: () => crmClient.get<{ csat_responses: number; csat_percent: number; nps_responses: number; nps: number }>('/feedbacks/satisfaction-metrics').then((r) => r.data),
   feedbackSurvey: (id: number) => crmClient.get<any>(`/feedbacks/${id}/survey`).then((r) => r.data),
   managerNotifications: (unreadOnly = true) => crmClient.get<any[]>('/feedbacks/manager-notifications', { params: { unreadOnly } }).then((r) => r.data),
+  feedbackSlaSettings: () => crmClient.get<{ maxResolutionHours: number }>('/feedbacks/sla-settings').then((r) => r.data),
+  saveFeedbackSla: (maxResolutionHours: number) => crmClient.put('/feedbacks/sla-settings', { maxResolutionHours }),
+  overdueFeedbacks: () => crmClient.get<any[]>('/feedbacks/overdue').then((r) => r.data),
+  feedbackSlaReport: () => crmClient.get<any[]>('/feedbacks/sla-report').then((r) => r.data),
   markManagerNotificationRead: (id: number) => crmClient.post(`/feedbacks/manager-notifications/${id}/read`).then((r) => r.data),
   updateFeedback: (id: number, b: Partial<Pick<Feedback, 'topic' | 'category' | 'issueType' | 'sentiment' | 'status' | 'escalated' | 'resolution' | 'satisfaction' | 'staffId'>>) =>
     crmClient.put(`/feedbacks/${id}`, b).then((r) => r.data),
@@ -554,8 +340,8 @@ export const crmApi = {
       topic: b.topic,
       content: b.content,
     }).then((r) => r.data),
-  submitFeedbackSurvey: (b: { fullName?: string; phone: string; topic?: string; content: string; satisfactionScore: number; recommendationScore: number; surveyChoices: string[] }) =>
-    crmClient.post('/feedbacks/public', b).then((r) => r.data),
+  submitFeedbackSurvey: (b: { content: string; satisfactionScore: number; recommendationScore: number; surveyChoices: string[] }) =>
+    crmClient.post('/customer-portal/feedbacks', b).then((r) => r.data),
 
   customerPortalFeedbacks: async () => {
     const r = await crmClient.get<Page<CustomerPortalFeedback> | CustomerPortalFeedback[]>('/customer-portal/feedbacks', { params: { page: 0, size: 100 } })
@@ -649,6 +435,11 @@ export const crmApi = {
   compareCustomerPeriods: (customerId: number, firstFrom: string, firstTo: string, secondFrom: string, secondTo: string) =>
     crmClient.get<any>(`/insights/customers/${customerId}/period-comparison`, { params: { firstFrom, firstTo, secondFrom, secondTo } }).then((r) => r.data),
   compareGroups: (groupIds: number[], fromDate?: string, toDate?: string) => crmClient.get<any[]>('/insights/groups/compare', { params: { groupIds, fromDate, toDate } }).then((r) => r.data),
+  advancedRfm: (fromDate?: string, toDate?: string) => crmClient.get<any[]>('/insights/rfm', { params: { fromDate, toDate } }).then((r) => r.data),
+  purchasePeaks: (fromDate?: string, toDate?: string) => crmClient.get<{ days: any[]; hours: any[] }>('/insights/purchase-peaks', { params: { fromDate, toDate } }).then((r) => r.data),
+  repurchaseCohorts: (fromMonth: string, toMonth: string, months = 12) => crmClient.get<any[]>('/insights/repurchase-cohorts', { params: { fromMonth, toMonth, months } }).then((r) => r.data),
+  staffCareReport: (fromDate?: string, toDate?: string) => crmClient.get<any[]>('/insights/staff-care', { params: { fromDate, toDate } }).then((r) => r.data),
+  clvEstimates: (limit = 100) => crmClient.get<any[]>('/insights/clv-estimates', { params: { limit } }).then((r) => r.data),
   exportInsightsCsv: (data: CustomerInsights, comparison: any[] = []) => {
     const csv = (rows: unknown[][]) => rows.map((row) => row.map((cell) => {
       let value = cell == null ? '' : String(cell)
@@ -689,110 +480,4 @@ export const crmApi = {
     link.remove()
     window.setTimeout(() => URL.revokeObjectURL(url), 1000)
   },
-=======
-  totalSpend: number
-  totalOrders: number
-  averageOrderValue: number
-  favoriteCategory?: string
-  favoriteCoffee?: string
-  interactionCount: number
-  feedbackCount: number
-}
-
-export interface CustomerValue {
-  customerId: number
-  fullName?: string
-  phone: string
-  loyaltyPoints: number
-  registeredAt: string
-  totalSpend: number
-  totalOrders: number
-  averageOrderValue: number
-  lastOrderAt?: string
-  daysSinceLastOrder?: number
-  customerTenureDays?: number
-}
-
-export interface ProductAffinity { itemId: number; itemName: string; customerCount: number; orderCount: number; quantitySold: number; revenue: number }
-export interface SalesTrend { month: string; totalOrders: number; activeCustomers: number; revenue: number }
-export interface FeedbackSummary { issueType?: string; category?: string; sentiment?: string; status: string; feedbackCount: number; customerCount: number }
-export interface FeedbackTrend {
-  periodStart: string; totalFeedback: number; complaints: number; suggestions: number; praises: number
-  negativeFeedback: number; unresolvedFeedback: number; customerCount: number
-}
-export interface CustomerGrowth { month: string; newProfiles: number; activeCustomers: number; firstTimeBuyers: number; returningCustomers: number }
-export interface RepeatedComplaint { topic: string; complaintCount: number; customerCount: number }
-
-export interface DateRange { fromDate?: string; toDate?: string }
-
-const base = '/crm/v1'
-const get = <T,>(url: string, params?: object) => apiClient.get<T>(`${base}${url}`, { params }).then((r) => r.data)
-const post = <T,>(url: string, body?: unknown, params?: object) => apiClient.post<T>(`${base}${url}`, body, { params }).then((r) => r.data)
-const put = <T,>(url: string, body: unknown) => apiClient.put<T>(`${base}${url}`, body).then((r) => r.data)
-const del = (url: string) => apiClient.delete(`${base}${url}`).then(() => undefined)
-
-export const crmApi = {
-  // Customers + 360 profile
-  customers: (params: { q?: string; page?: number; size?: number }) => get<Page<Customer>>('/customers', params),
-  customer360: (id: number, range?: DateRange) => get<Customer360>(`/customers/${id}/360`, range),
-  createCustomer: (b: CustomerPayload) => post<Customer>('/customers', b),
-  updateCustomer: (id: number, b: CustomerPayload) => put<Customer>(`/customers/${id}`, b),
-  mergeCustomers: (keepId: number, duplicateId: number) =>
-    post<{ message: string }>(`/customers/${keepId}/merge`, undefined, { duplicateId }),
-
-  // Address book
-  addresses: (customerId: number) => get<CustomerAddress[]>(`/customers/${customerId}/addresses`),
-  createAddress: (customerId: number, b: CustomerAddressPayload) => post<CustomerAddress>(`/customers/${customerId}/addresses`, b),
-  updateAddress: (customerId: number, addressId: number, b: CustomerAddressPayload) =>
-    put<CustomerAddress>(`/customers/${customerId}/addresses/${addressId}`, b),
-  deleteAddress: (customerId: number, addressId: number) => del(`/customers/${customerId}/addresses/${addressId}`),
-
-  // Interactions
-  interactions: (params: { customerId?: number; page?: number; size?: number }) => get<Page<Interaction>>('/interactions', params),
-  dueReminders: (params?: { until?: string; page?: number; size?: number }) => get<Page<Interaction>>('/interactions/reminders', params),
-  createInteraction: (b: InteractionPayload) => post<Interaction>('/interactions', b),
-  updateInteraction: (id: number, b: InteractionUpdatePayload) => put<Interaction>(`/interactions/${id}`, b),
-  closeInteraction: (id: number, outcome?: string) => post<Interaction>(`/interactions/${id}/close`, { outcome }),
-  deleteInteraction: (id: number) => del(`/interactions/${id}`),
-
-  // Feedbacks
-  feedbacks: (params: { customerId?: number; page?: number; size?: number }) => get<Page<Feedback>>('/feedbacks', params),
-  updateFeedback: (id: number, b: FeedbackUpdatePayload) => put<Feedback>(`/feedbacks/${id}`, b),
-  escalateFeedback: (id: number, staffId?: number) => post<Feedback>(`/feedbacks/${id}/escalate`, undefined, { staffId }),
-  decideEscalation: (id: number, b: { decision: 'APPROVE' | 'REJECT'; note?: string }) => post<Feedback>(`/feedbacks/${id}/approval`, b),
-  closeFeedback: (id: number, b: { resolution?: string; satisfaction?: Satisfaction }) => post<Feedback>(`/feedbacks/${id}/close`, b),
-  feedbackReplies: (id: number) => get<FeedbackReply[]>(`/feedbacks/${id}/responses`),
-  replyFeedback: (id: number, b: { message: string; staffId?: number }) => post<FeedbackReply>(`/feedbacks/${id}/responses`, b),
-  deleteFeedback: (id: number) => del(`/feedbacks/${id}`),
-  /** Guest form on the ordering site (no login). */
-  submitFeedback: (b: { fullName?: string; phone: string; topic?: string; content: string }) => post<Feedback>('/feedbacks/public', b),
-
-  // Customer groups
-  groups: () => get<CustomerGroup[]>('/customer-groups'),
-  createGroup: (b: CustomerGroupPayload) => post<CustomerGroup>('/customer-groups', b),
-  updateGroup: (id: number, b: CustomerGroupPayload) => put<CustomerGroup>(`/customer-groups/${id}`, b),
-  deleteGroup: (id: number) => del(`/customer-groups/${id}`),
-  groupMembers: (id: number) => get<GroupMember[]>(`/customer-groups/${id}/members`),
-  addMember: (id: number, customerId: number) => post<GroupMember>(`/customer-groups/${id}/members/${customerId}`),
-  removeMember: (id: number, customerId: number) => del(`/customer-groups/${id}/members/${customerId}`),
-  previewGroup: (id: number) => post<Customer[]>(`/customer-groups/${id}/preview`),
-  evaluateGroup: (id: number) => post<{ groupId: number; matchedCustomers: number }>(`/customer-groups/${id}/evaluate`),
-
-  // Insights
-  topCustomers: (params?: DateRange & { limit?: number; sortBy?: 'spend' | 'orders' | 'average' }) =>
-    get<CustomerMetric[]>('/insights/top-customers', params),
-  inactiveCustomers: (params?: { inactiveDays?: number; limit?: number }) => get<CustomerMetric[]>('/insights/inactive-customers', params),
-  inactiveCount: (inactiveDays = 90) => get<number>('/insights/inactive-customers/count', { inactiveDays }),
-  groupMetrics: (groupId: number, range?: DateRange) => get<GroupMetric>(`/insights/groups/${groupId}`, range),
-  compareGroups: (groupIds: number[], range?: DateRange) =>
-    get<GroupMetric[]>('/insights/groups/compare', { groupIds: groupIds.join(','), ...range }),
-  salesTrends: (params?: DateRange & { period?: 'week' | 'month' | 'quarter' }) => get<SalesTrend[]>('/insights/sales-trends', params),
-  feedbackSummary: (range?: DateRange) => get<FeedbackSummary[]>('/insights/feedback-summary', range),
-  feedbackTrends: (params?: DateRange & { period?: 'day' | 'week' | 'month' }) => get<FeedbackTrend[]>('/insights/feedback-trends', params),
-  customerGrowth: (range?: DateRange) => get<CustomerGrowth[]>('/insights/customer-growth', range),
-  customerValue: (limit = 50) => get<CustomerValue[]>('/insights/customer-value', { limit }),
-  productAffinity: (params?: DateRange & { dimension?: 'coffee' | 'category'; limit?: number }) =>
-    get<ProductAffinity[]>('/insights/product-affinity', params),
-  repeatedComplaints: (range?: DateRange) => get<RepeatedComplaint[]>('/insights/repeated-complaints', range),
->>>>>>> main
 }

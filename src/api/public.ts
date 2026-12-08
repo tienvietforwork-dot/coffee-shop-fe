@@ -17,6 +17,8 @@ export const publicApi = {
     apiClient.delete<Cart>(`/public/carts/${code}/items/${itemId}`).then((r) => r.data),
   addBundle: (code: string, body: { bundleId: number; quantity: number; optionalItemIds: number[] }) =>
     apiClient.post<Cart>(`/public/carts/${code}/bundles`,body).then(r=>r.data),
+  updateBundle: (code: string, lineId: number, quantity: number) =>
+    apiClient.put<Cart>(`/public/carts/${code}/bundles/${lineId}`, { quantity }).then((r) => r.data),
   removeBundle: (code: string, lineId: number) =>
     apiClient.delete<Cart>(`/public/carts/${code}/bundles/${lineId}`).then(r=>r.data),
   recommended: () => apiClient.get<number[]>('/public/recommendations').then(r=>r.data),
@@ -28,10 +30,7 @@ export const publicApi = {
     orderType: OrderType
     customerName?: string
     customerPhone?: string
-<<<<<<< HEAD
-=======
     /** địa chỉ trong sổ địa chỉ của khách đăng nhập */
->>>>>>> main
     addressId?: number
     delivery?: DeliveryAddress
     pickupTime?: string
@@ -45,10 +44,10 @@ export const publicApi = {
     apiClient.post<Order>(`/public/orders/${code}/cancel`, { reason }).then((r) => r.data),
 
   // giao hàng (quán tự giao): giờ mở cửa, miễn phí từ, đơn tối thiểu, các tỉnh giao được
-  deliverySettings: () => apiClient.get<{ shopAddress: string; provinces?: string[]; openTime?: string; closeTime?: string; freeShipThreshold?: number | null; minOrderAmount?: number | null; speedKmh?: number | null }>('/public/delivery-settings').then((r) => r.data),
+  deliverySettings: () => apiClient.get<{ shopAddress: string; provinces?: string[]; openTime?: string; closeTime?: string; freeShipThreshold?: number | null; minOrderAmount?: number | null }>('/public/delivery-settings').then((r) => r.data),
   // phường đã chọn có giao được không, phí bao nhiêu (message: vì sao không giao)
   deliveryArea: (ward: string, province?: string) =>
-    apiClient.get<{ outside: boolean; fee?: number; zone?: string; message?: string }>('/public/delivery-area', { params: { ward, province } }).then((r) => r.data),
+    apiClient.get<{ outside: boolean; fee?: number; deliveryMinutes?: number; zone?: string; message?: string }>('/public/delivery-area', { params: { ward, province } }).then((r) => r.data),
   // gợi ý địa chỉ khi gõ (Google / Goong / OpenStreetMap tuỳ cấu hình app-core)
   addressSuggest: (q: string, area?: { ward?: string; province?: string }) =>
     apiClient.get<string[]>('/public/address-suggest', { params: { q, ...area } }).then((r) => r.data),

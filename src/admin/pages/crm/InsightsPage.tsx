@@ -1,26 +1,15 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-<<<<<<< HEAD
 import { Button, Card, Col, DatePicker, Row, Select, Space, Statistic, Table, Tabs, Typography, message } from 'antd'
 import { DownloadOutlined } from '@ant-design/icons'
 import { Column, Bar } from '@ant-design/charts'
 import dayjs, { type Dayjs } from 'dayjs'
 import { crmApi, crmFeedbackLabel } from '@/api/crm'
 import { date, dateTime, money } from '@/lib/format'
-=======
-import { Card, Col, DatePicker, InputNumber, Row, Segmented, Space, Statistic, Table } from 'antd'
-import { Column, Bar, Line } from '@ant-design/charts'
-import type { Dayjs } from 'dayjs'
-import { crmApi, type DateRange } from '@/api/crm'
-import { date, money } from '@/lib/format'
->>>>>>> main
 import { PageHeader } from '../../components/PageHeader'
 import { ServiceGate } from '../../components/ServiceGate'
 
-const month = (v: string) => v.slice(0, 7)
-
 export function InsightsPage() {
-<<<<<<< HEAD
   const [range, setRange] = useState<[Dayjs, Dayjs]>([dayjs().subtract(11, 'month').startOf('month'), dayjs()])
   const fromDate = range[0].format('YYYY-MM-DD')
   const toDate = range[1].format('YYYY-MM-DD')
@@ -33,6 +22,11 @@ export function InsightsPage() {
     enabled: groupIds.length >= 2,
     retry: false,
   })
+  const rfm = useQuery({ queryKey: ['crm-rfm', fromDate, toDate], queryFn: () => crmApi.advancedRfm(fromDate, toDate), enabled: !!data, retry: false })
+  const peaks = useQuery({ queryKey: ['crm-purchase-peaks', fromDate, toDate], queryFn: () => crmApi.purchasePeaks(fromDate, toDate), enabled: !!data, retry: false })
+  const cohorts = useQuery({ queryKey: ['crm-repurchase-cohorts', fromDate, toDate], queryFn: () => crmApi.repurchaseCohorts(fromDate, toDate, 12), enabled: !!data, retry: false })
+  const staffCare = useQuery({ queryKey: ['crm-staff-care', fromDate, toDate], queryFn: () => crmApi.staffCareReport(fromDate, toDate), enabled: !!data, retry: false })
+  const clv = useQuery({ queryKey: ['crm-clv-estimates'], queryFn: () => crmApi.clvEstimates(100), enabled: !!data, retry: false })
 
   const growthData = data?.growth.flatMap((g) => [
     { month: g.month, type: 'Hồ sơ mới', value: g.newCustomers },
@@ -122,114 +116,38 @@ export function InsightsPage() {
               <Col xs={24} lg={12}><Card title="Danh mục được yêu thích"><Bar height={260} data={data.favoriteCategories} xField="name" yField="customers" /></Card></Col>
             </Row>,
           },
+          {
+            key: 'advanced', label: 'Phân tích nâng cao', children: <Space direction="vertical" size={16} style={{ width: '100%' }}>
+              <Card title="Phân nhóm RFM" extra={<Typography.Text type="secondary">Dựa trên đơn hoàn thành trong khoảng thời gian đã chọn</Typography.Text>}>
+                <Table size="small" rowKey="customerId" loading={rfm.isLoading} dataSource={rfm.data ?? []} pagination={{ pageSize: 10 }} scroll={{ x: 850 }}
+                  columns={[
+                    { title: 'Khách hàng', render: (_, r) => <>{r.fullName || 'Chưa có tên'}<br /><Typography.Text type="secondary">#{r.customerId} · {r.phone}</Typography.Text></> },
+                    { title: 'Ngày từ lần mua gần nhất', dataIndex: 'recencyDays', render: (v) => `${v} ngày` },
+                    { title: 'Số đơn', dataIndex: 'frequency' },
+                    { title: 'Chi tiêu', dataIndex: 'monetary', render: money },
+                    { title: 'Điểm R/F/M', render: (_, r) => `${r.rScore}/${r.fScore}/${r.mScore}` },
+                    { title: 'Nhóm gợi ý', dataIndex: 'segment' },
+                  ]} />
+              </Card>
+              <Row gutter={[16, 16]}>
+                <Col xs={24} lg={12}><Card title="Ngày mua cao điểm"><Table size="small" rowKey="dayOfWeek" loading={peaks.isLoading} dataSource={peaks.data?.days ?? []} pagination={false}
+                  columns={[{ title: 'Ngày', dataIndex: 'dayOfWeek', render: (v) => ['','Thứ Hai','Thứ Ba','Thứ Tư','Thứ Năm','Thứ Sáu','Thứ Bảy','Chủ Nhật'][v] ?? v }, { title: 'Đơn thành công', dataIndex: 'orders' }, { title: 'Khách mua', dataIndex: 'customers' }, { title: 'Doanh thu', dataIndex: 'revenue', render: money }]} /></Card></Col>
+                <Col xs={24} lg={12}><Card title="Giờ mua cao điểm"><Table size="small" rowKey="hour" loading={peaks.isLoading} dataSource={peaks.data?.hours ?? []} pagination={false}
+                  columns={[{ title: 'Khung giờ', dataIndex: 'hour', render: (v) => `${String(v).padStart(2, '0')}:00–${String((v + 1) % 24).padStart(2, '0')}:00` }, { title: 'Đơn thành công', dataIndex: 'orders' }, { title: 'Khách mua', dataIndex: 'customers' }, { title: 'Doanh thu', dataIndex: 'revenue', render: money }]} /></Card></Col>
+              </Row>
+              <Card title="Khách quay lại theo tháng bắt đầu mua" extra={<Typography.Text type="secondary">Tháng 0 là tháng mua đầu; các tháng sau cho biết tỷ lệ quay lại</Typography.Text>}>
+                <Table size="small" rowKey={(r) => `${r.cohortMonth}-${r.monthNumber}`} loading={cohorts.isLoading} dataSource={cohorts.data ?? []} pagination={{ pageSize: 12 }} scroll={{ x: 700 }}
+                  columns={[{ title: 'Tháng bắt đầu', dataIndex: 'cohortMonth', render: (v) => dayjs(v).format('MM/YYYY') }, { title: 'Tháng kể từ lần mua đầu', dataIndex: 'monthNumber', render: (v) => v === 0 ? 'Tháng 0 (mua đầu)' : `Tháng ${v}` }, { title: 'Quy mô nhóm', dataIndex: 'cohortSize' }, { title: 'Khách mua trong tháng', dataIndex: 'returningCustomers' }, { title: 'Tỷ lệ quay lại', dataIndex: 'retentionPercent', render: (v) => `${Number(v).toFixed(1)}%` }]} />
+              </Card>
+              <Card title="Hiệu quả chăm sóc theo nhân viên"><Table size="small" rowKey="staffId" loading={staffCare.isLoading} dataSource={staffCare.data ?? []} pagination={{ pageSize: 10 }}
+                columns={[{ title: 'Nhân viên', dataIndex: 'staffName' }, { title: 'Chức vụ', dataIndex: 'position' }, { title: 'Lịch chăm sóc', dataIndex: 'assignedInteractions' }, { title: 'Đã kết thúc', dataIndex: 'completedInteractions' }, { title: 'Đang mở', dataIndex: 'openInteractions' }, { title: 'Quá hạn', dataIndex: 'overdueInteractions' }, { title: 'Khách đã chăm sóc', dataIndex: 'customersTouched' }]} /></Card>
+              <Card title="Ước tính chi tiêu 12 tháng tới"><Typography.Paragraph type="secondary">Ước tính được tính từ tổng chi tiêu đơn hoàn thành chia cho số tháng khách đã có hồ sơ, nhân với 12. Đây là dự báo tuyến tính theo lịch sử, không phải cam kết doanh thu.</Typography.Paragraph>
+                <Table size="small" rowKey="customerId" loading={clv.isLoading} dataSource={clv.data ?? []} pagination={{ pageSize: 10 }} scroll={{ x: 800 }}
+                  columns={[{ title: 'Khách hàng', render: (_, r) => <>{r.fullName || 'Chưa có tên'}<br /><Typography.Text type="secondary">#{r.customerId} · {r.phone}</Typography.Text></> }, { title: 'Tổng chi tiêu', dataIndex: 'totalSpend', render: money }, { title: 'Số đơn', dataIndex: 'totalOrders' }, { title: 'Thời gian có hồ sơ', dataIndex: 'tenureMonths', render: (v) => `${v} tháng` }, { title: 'Chi tiêu TB/tháng', dataIndex: 'averageMonthlySpend', render: money }, { title: 'Ước tính 12 tháng', dataIndex: 'projectedNext12Months', render: money }]} />
+              </Card>
+            </Space>,
+          },
         ]} />}
-=======
-  const [range, setRange] = useState<[Dayjs, Dayjs] | null>(null)
-  const [inactiveDays, setInactiveDays] = useState(90)
-  const [sortBy, setSortBy] = useState<'spend' | 'orders' | 'average'>('spend')
-  const [dimension, setDimension] = useState<'coffee' | 'category'>('coffee')
-  const r: DateRange = range ? { fromDate: range[0].format('YYYY-MM-DD'), toDate: range[1].format('YYYY-MM-DD') } : {}
-  const rk = [r.fromDate, r.toDate]
-
-  const growth = useQuery({ queryKey: ['crm-ins-growth', ...rk], queryFn: () => crmApi.customerGrowth(r), retry: false })
-  const sales = useQuery({ queryKey: ['crm-ins-sales', ...rk], queryFn: () => crmApi.salesTrends({ ...r, period: 'month' }), retry: false })
-  const top = useQuery({ queryKey: ['crm-ins-top', sortBy, ...rk], queryFn: () => crmApi.topCustomers({ ...r, sortBy, limit: 10 }), retry: false })
-  const inactiveCount = useQuery({ queryKey: ['crm-ins-inactive-count', inactiveDays], queryFn: () => crmApi.inactiveCount(inactiveDays), retry: false })
-  const inactive = useQuery({ queryKey: ['crm-ins-inactive', inactiveDays], queryFn: () => crmApi.inactiveCustomers({ inactiveDays, limit: 10 }), retry: false })
-  const affinity = useQuery({ queryKey: ['crm-ins-affinity', dimension, ...rk], queryFn: () => crmApi.productAffinity({ ...r, dimension, limit: 10 }), retry: false })
-  const fbTrend = useQuery({ queryKey: ['crm-ins-fb', ...rk], queryFn: () => crmApi.feedbackTrends({ ...r, period: 'month' }), retry: false })
-  const complaints = useQuery({ queryKey: ['crm-ins-complaints', ...rk], queryFn: () => crmApi.repeatedComplaints(r), retry: false })
-
-  const g = growth.data ?? []
-  const s = sales.data ?? []
-  const sum = <T,>(rows: T[], f: (x: T) => number) => rows.reduce((a, x) => a + Number(f(x) ?? 0), 0)
-
-  return (
-    <>
-      <PageHeader title="Phân tích khách hàng" subtitle="Xu hướng, thói quen, giá trị khách hàng, nguy cơ rời bỏ"
-        extra={<DatePicker.RangePicker format="DD/MM/YYYY" value={range} onChange={(v) => setRange(v as [Dayjs, Dayjs] | null)} placeholder={['Từ ngày', 'Đến ngày']} />} />
-      <ServiceGate module="CRM" loading={growth.isLoading} error={growth.error}>
-        <Row gutter={[16, 16]}>
-          <Col xs={12} lg={6}><Card><Statistic title="Hồ sơ mới" value={sum(g, (x) => x.newProfiles)} /></Card></Col>
-          <Col xs={12} lg={6}><Card><Statistic title="Khách mua lần đầu" value={sum(g, (x) => x.firstTimeBuyers)} /></Card></Col>
-          <Col xs={12} lg={6}><Card><Statistic title="Doanh thu từ khách" value={money(sum(s, (x) => x.revenue))} /></Card></Col>
-          <Col xs={12} lg={6}>
-            <Card>
-              <Statistic title={`Không mua ≥ ${inactiveDays} ngày`} value={inactiveCount.data ?? '—'} valueStyle={{ color: '#cf1322' }} />
-            </Card>
-          </Col>
-        </Row>
-        <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
-          <Col xs={24} lg={14}>
-            <Card title="Tăng trưởng khách hàng">
-              <Column height={280} data={g.flatMap((x) => [
-                { month: month(x.month), type: 'Hồ sơ mới', value: x.newProfiles },
-                { month: month(x.month), type: 'Khách hoạt động', value: x.activeCustomers },
-                { month: month(x.month), type: 'Khách quay lại', value: x.returningCustomers },
-              ])} xField="month" yField="value" colorField="type" group />
-            </Card>
-          </Col>
-          <Col xs={24} lg={10}>
-            <Card title={dimension === 'coffee' ? 'Cà phê được yêu thích' : 'Danh mục được yêu thích'}
-              extra={<Segmented size="small" value={dimension} onChange={(v) => setDimension(v as 'coffee' | 'category')} options={[{ value: 'coffee', label: 'Món' }, { value: 'category', label: 'Danh mục' }]} />}>
-              <ServiceGate module="CRM" loading={affinity.isLoading} error={affinity.error}>
-                <Bar height={280} data={affinity.data ?? []} xField="itemName" yField="customerCount" />
-              </ServiceGate>
-            </Card>
-          </Col>
-          <Col xs={24} lg={12}>
-            <Card title="Doanh thu & đơn theo tháng">
-              <ServiceGate module="CRM" loading={sales.isLoading} error={sales.error}>
-                <Line height={260} data={s.map((x) => ({ month: month(x.month), value: Number(x.revenue) }))} xField="month" yField="value" />
-              </ServiceGate>
-            </Card>
-          </Col>
-          <Col xs={24} lg={12}>
-            <Card title="Phản hồi theo tháng">
-              <ServiceGate module="CRM" loading={fbTrend.isLoading} error={fbTrend.error}>
-                <Column height={260} data={(fbTrend.data ?? []).flatMap((x) => [
-                  { month: month(x.periodStart), type: 'Khiếu nại', value: x.complaints },
-                  { month: month(x.periodStart), type: 'Góp ý', value: x.suggestions },
-                  { month: month(x.periodStart), type: 'Khen ngợi', value: x.praises },
-                ])} xField="month" yField="value" colorField="type" stack />
-              </ServiceGate>
-            </Card>
-          </Col>
-          <Col xs={24} lg={12}>
-            <Card title="Khách giá trị cao nhất"
-              extra={<Segmented size="small" value={sortBy} onChange={(v) => setSortBy(v as typeof sortBy)}
-                options={[{ value: 'spend', label: 'Chi tiêu' }, { value: 'orders', label: 'Số đơn' }, { value: 'average', label: 'TB/đơn' }]} />}>
-              <ServiceGate module="CRM" loading={top.isLoading} error={top.error}>
-                <Table size="small" rowKey="customerId" pagination={false} dataSource={top.data ?? []}
-                  columns={[
-                    { title: 'Khách', render: (_, c) => c.fullName || c.phone }, { title: 'Số đơn', dataIndex: 'totalOrders' },
-                    { title: 'Chi tiêu', dataIndex: 'totalSpend', render: money }, { title: 'TB/đơn', dataIndex: 'averageOrderValue', render: money },
-                  ]} />
-              </ServiceGate>
-            </Card>
-          </Col>
-          <Col xs={24} lg={12}>
-            <Card title="Khách có nguy cơ rời bỏ"
-              extra={<Space size={4}>Không mua ≥<InputNumber size="small" min={1} value={inactiveDays} onChange={(v) => v && setInactiveDays(v)} style={{ width: 70 }} />ngày</Space>}>
-              <ServiceGate module="CRM" loading={inactive.isLoading} error={inactive.error}>
-                <Table size="small" rowKey="customerId" pagination={false} dataSource={inactive.data ?? []}
-                  columns={[
-                    { title: 'Khách', render: (_, c) => c.fullName || c.phone }, { title: 'Mua gần nhất', dataIndex: 'lastOrderAt', render: (v) => (v ? date(v) : 'Chưa từng mua') },
-                    { title: 'Chi tiêu', dataIndex: 'totalSpend', render: money },
-                  ]} />
-              </ServiceGate>
-            </Card>
-          </Col>
-          <Col xs={24}>
-            <Card title="Chủ đề khiếu nại lặp lại">
-              <ServiceGate module="CRM" loading={complaints.isLoading} error={complaints.error}>
-                <Table size="small" rowKey="topic" pagination={false} dataSource={complaints.data ?? []}
-                  columns={[{ title: 'Chủ đề', dataIndex: 'topic' }, { title: 'Số khiếu nại', dataIndex: 'complaintCount' }, { title: 'Số khách', dataIndex: 'customerCount' }]} />
-              </ServiceGate>
-            </Card>
-          </Col>
-        </Row>
->>>>>>> main
       </ServiceGate>
     </>
   )

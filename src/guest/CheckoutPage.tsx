@@ -1,13 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
-<<<<<<< HEAD
-import { App, Alert, Button, DatePicker, Form, Input, Radio, Spin, Tag } from 'antd'
-import { ArrowLeftOutlined } from '@ant-design/icons'
-=======
 import { App, Alert, DatePicker, Form, Input, Radio, Spin, Tooltip } from 'antd'
 import { ArrowLeftOutlined, DeleteOutlined, ExclamationCircleFilled, MinusOutlined, PlusOutlined } from '@ant-design/icons'
->>>>>>> main
 import dayjs, { type Dayjs } from 'dayjs'
 import { publicApi } from '@/api/public'
 import { errorMessage } from '@/api/client'
@@ -21,7 +16,7 @@ import { useCart } from './useCart'
 import { VoucherPicker } from './VoucherPicker'
 import { useGuestStore } from '@/store/guestStore'
 import { useAuthStore } from '@/store/authStore'
-import { accountApi } from '@/api/auth'
+import { itemPromo } from '@/lib/itemPromo'
 
 const PAYMENTS: { value: PaymentMethod; title: string; desc: string }[] = [
   { value: 'CASH', title: 'Tiền mặt', desc: 'Thanh toán khi nhận đồ uống' },
@@ -42,37 +37,19 @@ function openingHours(open?: string, close?: string) {
 }
 
 export function CheckoutPage() {
-  const { cart, loading, update, remove, removeBundle } = useCart()
+  const { cart, loading, update, remove, updateBundle, removeBundle } = useCart()
   const store = useGuestStore()
   const authUser = useAuthStore((s) => s.user)
   const isCustomer = !!authUser?.customerId
   const navigate = useNavigate()
   const { message } = App.useApp()
   const [form] = Form.useForm()
-  const [useNewAddress, setUseNewAddress] = useState(false)
 
   const [orderType, setOrderType] = useState<OrderType>(store.tableQr ? 'DINE_IN' : 'TAKE_AWAY')
   // the voucher picked in the cart (or here) is remembered with the cart
   const appliedVoucher = store.voucherCode ?? undefined
   const setAppliedVoucher = (code?: string) => store.setVoucher(code ?? null)
   const phone = Form.useWatch('customerPhone', form) as string | undefined
-<<<<<<< HEAD
-  const selectedAddressId = Form.useWatch('addressId', form) as number | undefined
-  const savedAddresses = useQuery({ queryKey: ['account-addresses'], queryFn: accountApi.addresses, enabled: isCustomer, retry: false })
-  const hasSavedAddresses = isCustomer && (savedAddresses.data?.length ?? 0) > 0
-
-  useEffect(() => {
-    if (orderType !== 'DELIVERY' || !hasSavedAddresses || useNewAddress || selectedAddressId) return
-    const preferred = savedAddresses.data?.find((address) => address.isDefault) ?? savedAddresses.data?.[0]
-    if (preferred) form.setFieldValue('addressId', preferred.id)
-  }, [form, hasSavedAddresses, orderType, savedAddresses.data, selectedAddressId, useNewAddress])
-
-  const quote = useQuery({
-    queryKey: ['quote', cart?.sessionCode, cart?.subtotal, orderType, appliedVoucher, appliedVoucher ? phone : null],
-    enabled: !!cart && cart.items.length > 0,
-    queryFn: () =>
-      publicApi.quote(cart!.sessionCode, { orderType, voucherCode: appliedVoucher, customerPhone: phone || undefined }),
-=======
   // phí ship theo km từ quán: đo khi khách ngừng gõ địa chỉ
   // địa chỉ nhận hàng (sổ địa chỉ kiểu Shopee)
   const [pick, setPick] = useState<DeliveryPick>()
@@ -95,7 +72,6 @@ export function CheckoutPage() {
     retry: false,
     queryFn: () =>
       publicApi.quote(cart!.sessionCode, { orderType, voucherCode: appliedVoucher, customerPhone: phone || undefined, deliveryAddress, deliveryTime }),
->>>>>>> main
   })
 
   useEffect(() => {
@@ -134,26 +110,11 @@ export function CheckoutPage() {
     return (
       <div className="g-container g-page g-center">
         <h2>Giỏ hàng đang trống</h2>
-        <Link to="/" className="g-cta">Chọn món ngay</Link>
+        <Link to="/menu" className="g-cta">Chọn món ngay</Link>
       </div>
     )
   }
 
-<<<<<<< HEAD
-  const submit = (v: {
-    customerName?: string; customerPhone?: string; recipientName?: string; address?: string; addressId?: number
-    pickupTime?: Dayjs; paymentMethod: PaymentMethod; note?: string
-  }) => {
-    store.setContact(v.customerName ?? '', v.customerPhone ?? '')
-    checkout.mutate({
-      sessionCode: cart.sessionCode,
-      orderType,
-      customerName: v.customerName || undefined,
-      customerPhone: v.customerPhone || undefined,
-      addressId: orderType === 'DELIVERY' && hasSavedAddresses && !useNewAddress ? v.addressId : undefined,
-      delivery: orderType === 'DELIVERY' && (!hasSavedAddresses || useNewAddress)
-        ? { recipientName: v.recipientName || v.customerName || '', recipientPhone: v.customerPhone!, address: v.address! }
-=======
   const submit = (v: { customerPhone?: string; pickupTime?: Dayjs; paymentMethod: PaymentMethod; note?: string }) => {
     const delivery = orderType === 'DELIVERY' && pick ? pick : undefined
     store.setContact(delivery ? delivery.recipientName : store.name ?? '', v.customerPhone || delivery?.recipientPhone || '')
@@ -166,7 +127,6 @@ export function CheckoutPage() {
       addressId: isCustomer ? delivery?.id : undefined,
       delivery: delivery
         ? { recipientName: delivery.recipientName, recipientPhone: delivery.recipientPhone, address: delivery.address }
->>>>>>> main
         : undefined,
       pickupTime: v.pickupTime ? v.pickupTime.format('YYYY-MM-DDTHH:mm:ss') : undefined,
       paymentMethod: v.paymentMethod,
@@ -176,10 +136,10 @@ export function CheckoutPage() {
   }
 
   const q = quote.data
-  // dự kiến: giờ hẹn (hoặc bây giờ khi "Sớm nhất") + thời gian pha chế các món (+ km ÷ tốc độ km/h khi giao)
+  const itemOff = itemPromo(q?.lines)
+  // dự kiến: giờ hẹn (hoặc bây giờ khi "Sớm nhất") + thời gian pha chế các món (+ thời gian giao của khu vực khi giao)
   const prepMin = q?.prepMinutes ?? 0
-  const travelMin = orderType === 'DELIVERY' && deliveryAddress && q?.deliveryDistanceKm != null && shipping?.speedKmh
-    ? Math.max(1, Math.round(q.deliveryDistanceKm / shipping.speedKmh * 60)) : undefined
+  const travelMin = orderType === 'DELIVERY' && deliveryAddress && q?.deliveryMinutes ? q.deliveryMinutes : undefined
   const at = (d: Dayjs) => d.format(d.isSame(dayjs(), 'day') ? 'HH:mm' : 'HH:mm DD/MM')
   const eta = (from: Dayjs, min: number) => `${at(from.add(min, 'minute'))} (${min} phút)`
   // hẹn giờ: quán canh giờ pha + chạy xe để giao đúng giờ hẹn (chỉ trễ hơn khi giờ hẹn quá sát bây giờ)
@@ -192,7 +152,7 @@ export function CheckoutPage() {
     : prepMin > 0 ? `Dự kiến xong: ${eta(dayjs(), prepMin)}` : undefined
   return (
     <div className="g-container g-page">
-      <Link to="/" className="g-back"><ArrowLeftOutlined /> Tiếp tục chọn món</Link>
+      <Link to="/menu" className="g-back"><ArrowLeftOutlined /> Tiếp tục chọn món</Link>
       <h1 className="g-page-title">Đặt hàng</h1>
       <div className="g-checkout">
         <Form
@@ -225,37 +185,6 @@ export function CheckoutPage() {
 
           {orderType === 'DELIVERY' && (
             <>
-<<<<<<< HEAD
-              {isCustomer && savedAddresses.isLoading ? <Spin /> : hasSavedAddresses && !useNewAddress ? (
-                <>
-                  <Form.Item name="addressId" label="Chọn địa chỉ giao hàng" rules={[{ required: true, message: 'Chọn địa chỉ nhận hàng' }]}>
-                    <Radio.Group className="g-pay">
-                      {savedAddresses.data!.map((address) => (
-                        <Radio.Button key={address.id} value={address.id} style={{ height: 'auto', whiteSpace: 'normal', textAlign: 'left' }}>
-                          <strong>{address.label || 'Địa chỉ nhận hàng'}</strong>
-                          {address.isDefault && <Tag color="green">Mặc định</Tag>}
-                          <span>{address.recipientName} · {address.recipientPhone}</span>
-                          <span>{address.address}</span>
-                        </Radio.Button>
-                      ))}
-                    </Radio.Group>
-                  </Form.Item>
-                  <Button type="link" onClick={() => { setUseNewAddress(true); form.setFieldValue('addressId', undefined) }}>
-                    Nhập địa chỉ khác
-                  </Button>
-                </>
-              ) : (
-                <>
-                  {hasSavedAddresses && <Button type="link" onClick={() => setUseNewAddress(false)}>Chọn địa chỉ đã lưu</Button>}
-                  <Form.Item name="address" label="Địa chỉ giao hàng" rules={[{ required: true, message: 'Nhập địa chỉ giao hàng' }]}>
-                    <Input placeholder="Số nhà, đường, phường, quận" maxLength={255} />
-                  </Form.Item>
-                  <Form.Item name="recipientName" label="Người nhận (nếu khác)">
-                    <Input maxLength={100} />
-                  </Form.Item>
-                </>
-              )}
-=======
               <h3>Địa chỉ nhận hàng</h3>
               {shipping?.shopAddress && <div className="g-muted" style={{ marginBottom: 8 }}>Quán: {shipping.shopAddress}</div>}
               <AddressBook value={pick} onChange={setPick} loggedIn={isCustomer}
@@ -265,7 +194,6 @@ export function CheckoutPage() {
                   : quote.isError && deliveryAddress ? <span style={{ color: '#cf1322' }}>{errorMessage(quote.error)}</span>
                   : quote.data?.deliveryZone ? <span className="g-muted">Giao tới {quote.data.deliveryZone}</span> : null}
               </div>
->>>>>>> main
             </>
           )}
           {orderType !== 'DINE_IN' && (
@@ -283,7 +211,7 @@ export function CheckoutPage() {
                 disabledDate={(d) => d.isBefore(dayjs().startOf('day')) || d.isAfter(dayjs().add(2, 'day'))}
                 disabledTime={(d) => ({
                   disabledHours: () => Array.from({ length: 24 }, (_, h) => h).filter((h) => !Array.from({ length: 4 }, (_, q) => (d ?? dayjs()).hour(h).minute(q * 15)).some((x) => (!hours || hours.isOpen(x)) && x.isAfter(dayjs()))),
-                  disabledMinutes: (h) => Array.from({ length: 60 }, (_, m) => m).filter((m) => { const x = (d ?? dayjs()).hour(h).minute(m); return (!!hours && !hours.isOpen(x)) || !x.isAfter(dayjs()) }),
+                  disabledMinutes: (h) => Array.from({ length: 60 }, (_, m) => m).filter((m) => { const x = (d ?? dayjs()).hour(h ?? dayjs().hour()).minute(m); return (!!hours && !hours.isOpen(x)) || !x.isAfter(dayjs()) }),
                 })}
                 style={{ width: '100%' }}
               />
@@ -341,12 +269,23 @@ export function CheckoutPage() {
             {(cart.bundles ?? []).map((b) => (
               <li key={`bundle-${b.id}`} style={{ alignItems: 'center' }}>
                 <span style={{ flex: 1 }}>
-                  <b>{b.quantity}×</b> 🎁 {b.name}
+                  🎁 {b.name}
                   {b.components?.map((component) => <small key={`${b.id}-${component.coffeeId}`} style={{ display: 'block', color: '#8b7567' }}>
                     {component.quantity * b.quantity} × {component.name}{component.choiceGroup ? ` · ${component.choiceGroup}` : ''}
                   </small>)}
                 </span>
-                <span>{money(b.total)}</span>
+                <div className="g-stepper g-stepper-sm">
+                  <button type="button" aria-label="Giảm combo"
+                    onClick={() => (b.quantity > 1 ? updateBundle.mutate({ lineId: b.id, quantity: b.quantity - 1 }) : removeBundle.mutate(b.id))}>
+                    <MinusOutlined />
+                  </button>
+                  <span>{b.quantity}</span>
+                  <button type="button" aria-label="Tăng combo" disabled={b.quantity >= 99}
+                    onClick={() => updateBundle.mutate({ lineId: b.id, quantity: b.quantity + 1 })}>
+                    <PlusOutlined />
+                  </button>
+                </div>
+                <span style={{ minWidth: 84, textAlign: 'right' }}>{money(b.total)}</span>
                 <button type="button" className="g-icon-btn" aria-label="Xóa combo" onClick={() => removeBundle.mutate(b.id)}><DeleteOutlined /></button>
               </li>
             ))}
@@ -357,7 +296,10 @@ export function CheckoutPage() {
           {q?.voucherMessage && <Alert type="warning" showIcon message={q.voucherMessage} />}
 
           <div className="g-totals">
-            <div className="g-row"><span>Tạm tính</span><span>{money(q?.subtotal ?? cart.subtotal)}</span></div>
+            <div className="g-row"><span>Tạm tính</span><span>{money((q?.subtotal ?? cart.subtotal) + itemOff.discount)}</span></div>
+            {!!itemOff.discount && (
+              <div className="g-row g-green"><span>{itemOff.label}</span><span>-{money(itemOff.discount)}</span></div>
+            )}
             {!!q?.promotionDiscount && (
               <div className="g-row g-green"><span>{q.promotionName}</span><span>-{money(q.promotionDiscount)}</span></div>
             )}
@@ -376,7 +318,7 @@ export function CheckoutPage() {
                 {!!shipping?.freeShipThreshold && (
                   <div className="g-muted" style={{ fontSize: 12, marginTop: -4 }}>
                     Miễn phí giao hàng cho đơn từ {money(shipping.freeShipThreshold)}
-                    {goods < shipping.freeShipThreshold && <> · <Link to="/" style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>Mua thêm {money(shipping.freeShipThreshold - goods)} ›</Link></>}
+                    {goods < shipping.freeShipThreshold && <> · <Link to="/menu" style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>Mua thêm {money(shipping.freeShipThreshold - goods)} ›</Link></>}
                   </div>
                 )}
                 {q.deliveryNote && <div className="g-muted" style={{ fontSize: 12, color: '#d46b08' }}><ExclamationCircleFilled /> {q.deliveryNote}</div>}
