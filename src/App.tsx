@@ -53,7 +53,6 @@ const InsightsPage = lazy(() => import('@/admin/pages/crm/InsightsPage').then((m
 const MerchandisingAnalyticsPage = lazy(() => import('@/admin/pages/MerchandisingAnalyticsPage').then(m => ({ default: m.MerchandisingAnalyticsPage })))
 const MerchandisingSchedulePage = lazy(() => import('@/admin/pages/MerchandisingSchedulePage').then(m => ({ default: m.MerchandisingSchedulePage })))
 const ProductPlacementPage = lazy(() => import('@/admin/pages/ProductPlacementPage').then((m) => ({ default: m.ProductPlacementPage })))
-const RecommendationPage = lazy(() => import('@/admin/pages/RecommendationPage').then(m => ({ default: m.RecommendationPage })))
 const UpsellPage = lazy(() => import('@/admin/pages/UpsellPage').then(m => ({ default: m.UpsellPage })))
 const ProductBundlesPage = lazy(() => import('@/admin/pages/ProductBundlesPage').then((m) => ({ default: m.ProductBundlesPage })))
 const PromotionsPage = lazy(() => import('@/admin/pages/promotions/PromotionsPage').then((m) => ({ default: m.PromotionsPage })))
@@ -79,8 +78,50 @@ const theme = {
   token: {
     colorPrimary: '#6f4e37',
     colorLink: '#8a5a3b',
-    borderRadius: 10,
+    colorSuccess: '#43805a',
+    colorWarning: '#c8873a',
+    colorError: '#bd5b4c',
+    colorText: '#2b211c',
+    colorTextSecondary: '#817268',
+    colorBorder: '#e7ddd2',
+    colorBorderSecondary: '#eee7df',
+    colorBgLayout: '#f7f4ef',
+    colorBgContainer: '#fffdfa',
+    borderRadius: 11,
+    borderRadiusLG: 17,
+    controlHeight: 40,
     fontFamily: "'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', sans-serif",
+  },
+  components: {
+    Button: {
+      borderRadius: 10,
+      primaryShadow: '0 5px 12px rgba(111, 78, 55, 0.16)',
+    },
+    Card: {
+      borderRadiusLG: 17,
+      bodyPadding: 20,
+      headerHeight: 54,
+      headerFontSize: 15,
+    },
+    Table: {
+      borderRadius: 12,
+      headerBg: '#f8f5f1',
+      headerColor: '#514239',
+      rowHoverBg: '#fbf7f2',
+      borderColor: '#eee6dd',
+      cellPaddingBlock: 13,
+      cellPaddingInline: 15,
+    },
+    Modal: {
+      borderRadiusLG: 17,
+      titleFontSize: 18,
+    },
+    Tabs: {
+      inkBarColor: '#c8873a',
+      itemSelectedColor: '#6f4e37',
+      itemHoverColor: '#9a6947',
+      itemActiveColor: '#4a2e20',
+    },
   },
 }
 
@@ -121,7 +162,7 @@ export default function App() {
                   <Route path="/admin/merchandising-analytics" element={<Guard perm="stats"><MerchandisingAnalyticsPage /></Guard>} />
                   <Route path="/admin/merchandising-schedule" element={<Guard perm="menu"><MerchandisingSchedulePage /></Guard>} />
                   <Route path="/admin/product-placement" element={<Guard perm="menu"><ProductPlacementPage /></Guard>} />
-                  <Route path="/admin/recommendation" element={<Guard perm="menu"><RecommendationPage /></Guard>} />
+                  <Route path="/admin/recommendation" element={<Navigate to="/admin/upsell" replace />} />
                   <Route path="/admin/upsell" element={<Guard perm="menu"><UpsellPage /></Guard>} />
                   <Route path="/admin/cross-sell" element={<Navigate to="/admin" replace />} />
                   <Route path="/admin/product-bundles" element={<Guard perm="menu"><ProductBundlesPage /></Guard>} />
