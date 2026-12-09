@@ -45,11 +45,12 @@ const RolesPage = lazy(() => import('@/admin/pages/RolesPage').then((m) => ({ de
 const UsersPage = lazy(() => import('@/admin/pages/UsersPage').then((m) => ({ default: m.UsersPage })))
 const CustomerAnalyticsPage = lazy(() => import('@/admin/pages/CustomerAnalyticsPage').then(m => ({ default: m.CustomerAnalyticsPage })))
 const StatsPage = lazy(() => import('@/admin/pages/StatsPage').then((m) => ({ default: m.StatsPage })))
-const CustomersPage = lazy(() => import('@/admin/pages/crm/CustomersPage').then((m) => ({ default: m.CustomersPage })))
+const CustomerManagementPage = lazy(() => import('@/admin/pages/crm/CustomerManagementPage').then((m) => ({ default: m.CustomerManagementPage })))
 const InteractionsPage = lazy(() => import('@/admin/pages/crm/InteractionsPage').then((m) => ({ default: m.InteractionsPage })))
 const FeedbacksPage = lazy(() => import('@/admin/pages/crm/FeedbacksPage').then((m) => ({ default: m.FeedbacksPage })))
 const GroupsPage = lazy(() => import('@/admin/pages/crm/GroupsPage').then((m) => ({ default: m.GroupsPage })))
 const InsightsPage = lazy(() => import('@/admin/pages/crm/InsightsPage').then((m) => ({ default: m.InsightsPage })))
+const ReferralsPage = lazy(() => import('@/admin/pages/crm/ReferralsPage').then((m) => ({ default: m.ReferralsPage })))
 const MerchandisingAnalyticsPage = lazy(() => import('@/admin/pages/MerchandisingAnalyticsPage').then(m => ({ default: m.MerchandisingAnalyticsPage })))
 const MerchandisingSchedulePage = lazy(() => import('@/admin/pages/MerchandisingSchedulePage').then(m => ({ default: m.MerchandisingSchedulePage })))
 const ProductPlacementPage = lazy(() => import('@/admin/pages/ProductPlacementPage').then((m) => ({ default: m.ProductPlacementPage })))
@@ -178,11 +179,13 @@ export default function App() {
                   <Route path="/admin/notifications" element={<Guard perm="notifications"><NotificationsPage /></Guard>} />
                   <Route path="/admin/chatbot" element={<Guard perm="chatbot"><ChatbotPage /></Guard>} />
                   <Route path="/admin/tables" element={<Guard perm="tables"><TablesPage /></Guard>} />
-                  <Route path="/admin/crm/customers" element={<Guard perm="crm.customers"><CustomersPage /></Guard>} />
+                  <Route path="/admin/crm/customers" element={<Guard perm="crm.customers"><CustomerManagementPage /></Guard>} />
+                  <Route path="/admin/crm/customer-quality" element={<Guard perm="crm.customers"><CustomerManagementPage legacyQualityRoute /></Guard>} />
                   <Route path="/admin/crm/interactions" element={<Guard perm="crm.interactions"><InteractionsPage /></Guard>} />
                   <Route path="/admin/crm/feedbacks" element={<Guard perm="crm.feedbacks"><FeedbacksPage /></Guard>} />
                   <Route path="/admin/crm/groups" element={<Guard perm="crm.groups"><GroupsPage /></Guard>} />
                   <Route path="/admin/crm/insights" element={<Guard perm="crm.insights"><InsightsPage /></Guard>} />
+                  <Route path="/admin/crm/referrals" element={<Guard perm="crm.groups"><ReferralsPage /></Guard>} />
                   <Route path="/admin/promotions" element={<Guard perm="promotions"><PromotionsPage /></Guard>} />
                   <Route path="/admin/vouchers" element={<Guard perm="vouchers"><VouchersPage /></Guard>} />
                   <Route path="/admin/vouchers/voucher-templates" element={<Guard perm="vouchers"><VouchersPage /></Guard>} />

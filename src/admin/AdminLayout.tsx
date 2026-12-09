@@ -20,7 +20,7 @@ import { AttendanceButton } from './components/AttendanceButton'
 const { Sider, Header, Content } = Layout
 type MenuItem = Required<MenuProps>['items'][number]
 
-interface Entry { key: string; icon: ReactNode; label: string; perm: string }
+interface Entry { key: string; icon: ReactNode; label: string; perm: string; children?: Entry[] }
 
 const GROUPS: { label: string; icon: ReactNode; items: Entry[] }[] = [
   {
@@ -56,6 +56,7 @@ const GROUPS: { label: string; icon: ReactNode; items: Entry[] }[] = [
       { key: '/admin/crm/feedbacks', icon: <CommentOutlined />, label: 'Phản hồi & khiếu nại', perm: P.CRM_FEEDBACKS },
       { key: '/admin/crm/groups', icon: <ClusterOutlined />, label: 'Nhóm khách hàng', perm: P.CRM_GROUPS },
       { key: '/admin/crm/insights', icon: <BarChartOutlined />, label: 'Phân tích khách hàng', perm: P.CRM_INSIGHTS },
+      { key: '/admin/crm/referrals', icon: <GiftOutlined />, label: 'Giới thiệu khách hàng', perm: P.CRM_GROUPS },
     ],
   },
   {
@@ -88,6 +89,19 @@ const fold = (s: string) =>
   s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase()
 
 const groupKey = (label: string) => `group:${label}`
+const allowedEntries = (entries: Entry[], can: (permission: string) => boolean): Entry[] => entries.flatMap((entry) => {
+  const children = entry.children ? allowedEntries(entry.children, can) : undefined
+  return can(entry.perm) && (!entry.children || children!.length > 0) ? [{ ...entry, children }] : []
+})
+const matchingEntries = (entries: Entry[], query: string): Entry[] => entries.flatMap((entry) => {
+  if (fold(entry.label).includes(query)) return [entry]
+  if (!entry.children) return []
+  const children = matchingEntries(entry.children, query)
+  return children.length ? [{ ...entry, children }] : []
+})
+const flattenEntries = (entries: Entry[]): Entry[] => entries.flatMap((entry) => entry.children ? flattenEntries(entry.children) : [entry])
+const nestedMenuKeys = (entries: Entry[]): string[] => entries.flatMap((entry) => entry.children ? [entry.key, ...nestedMenuKeys(entry.children)] : [])
+const toMenuItems = (entries: Entry[]): MenuItem[] => entries.map(({ key, icon, label, children }) => ({ key, icon, label, ...(children ? { children: toMenuItems(children) } : {}) }))
 
 export function AdminLayout() {
   const location = useLocation()
@@ -101,34 +115,32 @@ export function AdminLayout() {
   const [filter, setFilter] = useState('')
 
   // Menu = only the screens this account has a permission for
-  const groups = GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => can(i.perm)) })).filter((g) => g.items.length)
+  const groups = GROUPS.map((g) => ({ ...g, items: allowedEntries(g.items, can) })).filter((g) => g.items.length)
 
   // Loc menu theo tu khoa (khong phan biet dau); khop ten nhom thi giu ca nhom
   const q = fold(filter.trim())
   const shown = q
     ? groups
-        .map((g) => ({ ...g, items: fold(g.label).includes(q) ? g.items : g.items.filter((i) => fold(i.label).includes(q)) }))
+        .map((g) => ({ ...g, items: fold(g.label).includes(q) ? g.items : matchingEntries(g.items, q) }))
         .filter((g) => g.items.length)
     : groups
   // Moi nhom la mot submenu thu gon / mo rong duoc
   const items = shown.flatMap<MenuItem>((g) => {
-    const children = g.items.map(({ key, icon, label }) => ({ key, icon, label }))
+    const children = toMenuItems(g.items)
     return g.label ? [{ key: groupKey(g.label), icon: g.icon, label: g.label, children }] : children
   })
-  const keys = groups.flatMap((g) => g.items.map((i) => i.key))
+  const keys = groups.flatMap((g) => flattenEntries(g.items).map((i) => i.key))
   const selected = keys
     .filter((k) => location.pathname === k || (k !== '/admin' && location.pathname.startsWith(k + '/')))
     .sort((a, b) => b.length - a.length)[0] ?? '/admin'
 
   // Nhom dang mo: mac dinh mo nhom chua man hinh hien tai; khi dang loc thi mo het nhom khop
-  const currentGroup = groups.find((g) => g.label && g.items.some((i) => i.key === selected))?.label
+  const currentGroup = groups.find((g) => g.label && flattenEntries(g.items).some((i) => i.key === selected))?.label
   const [openKeys, setOpenKeys] = useState<string[]>(currentGroup ? [groupKey(currentGroup)] : [])
   useEffect(() => {
-    if (!currentGroup) return
-    const k = groupKey(currentGroup)
-    setOpenKeys((prev) => (prev.includes(k) ? prev : [...prev, k]))
-  }, [currentGroup])
-  const menuOpenKeys = q ? shown.filter((g) => g.label).map((g) => groupKey(g.label)) : openKeys
+    setOpenKeys((prev) => [...new Set([...prev, ...(currentGroup ? [groupKey(currentGroup)] : [])])])
+  }, [currentGroup, selected])
+  const menuOpenKeys = q ? shown.flatMap((g) => [...(g.label ? [groupKey(g.label)] : []), ...nestedMenuKeys(g.items)]) : openKeys
 
   // Cuon menu toi muc dang mo (vd. vao thang /admin/roles)
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -171,7 +183,7 @@ export function AdminLayout() {
               onChange={(e) => setFilter(e.target.value)}
               onKeyDown={(e) => {
                 // Enter -> mo chuc nang dau tien khop
-                const first = shown[0]?.items[0]
+                const first = shown[0]?.items.flatMap((entry) => flattenEntries([entry]))[0]
                 if (e.key === 'Enter' && q && first) { navigate(first.key); setFilter('') }
               }}
             />

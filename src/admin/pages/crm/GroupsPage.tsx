@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Button, Card, Col, Drawer, Form, Input, InputNumber, Modal, Popconfirm, Row, Select, Space, Table, Tag } from 'antd'
+import { Alert, Button, Card, Col, Drawer, Form, Input, InputNumber, Modal, Popconfirm, Row, Select, Space, Spin, Table, Tag } from 'antd'
 import { PlusOutlined, SyncOutlined } from '@ant-design/icons'
 import { crmApi, type CustomerClassificationConfig, type CustomerGroup, type GroupCriteria, type GroupMember } from '@/api/crm'
+import { coreApi } from '@/api/core'
+import { errorMessage } from '@/api/client'
 import { dateTime, money } from '@/lib/format'
 import { PageHeader } from '../../components/PageHeader'
 import { ServiceGate } from '../../components/ServiceGate'
@@ -22,6 +24,7 @@ const CRITERIA: Record<GroupCriteria, { label: string; field: string; unit: stri
   FREQUENCY: { label: 'Theo số đơn hàng', field: 'minOrdersPerMonth', unit: 'đơn/tháng' },
   RECENCY: { label: 'Theo thời gian chưa mua', field: 'inactiveDays', unit: 'ngày' },
   FAVORITE_COFFEE: { label: 'Theo cà phê yêu thích', field: 'favoriteCoffeeId', unit: 'ID cà phê' },
+  PURCHASED_COFFEE: { label: 'Đã mua cà phê', field: 'purchasedCoffeeId', unit: '' },
   MANUAL: { label: 'Thêm thành viên thủ công', field: '', unit: '' },
 }
 
@@ -39,6 +42,8 @@ function codeOf(group: CustomerGroup): ClassificationCode | undefined {
 export function GroupsPage() {
   const { data = [], isLoading, error } = useQuery({ queryKey: ['crm-groups'], queryFn: crmApi.groups, retry: false })
   const configQuery = useQuery({ queryKey: ['crm-classification-config'], queryFn: crmApi.classificationConfig, retry: false })
+  const coffeesQuery = useQuery({ queryKey: ['crm-group-coffee-options'], queryFn: coreApi.coffees, retry: false, refetchOnWindowFocus: true })
+  const categoriesQuery = useQuery({ queryKey: ['crm-group-category-options'], queryFn: coreApi.categories, retry: false })
   const configSave = useAction(crmApi.saveClassificationConfig, [['crm-classification-config'], ['crm-groups'], ['crm-customers']], 'Đã lưu tiêu chí và tính lại phân loại')
   const recalc = useAction(crmApi.recalculate, [['crm-groups'], ['crm-customers']], 'Đã tính lại nhóm')
   const [members, setMembers] = useState<CustomerGroup | null>(null)
@@ -91,7 +96,7 @@ export function GroupsPage() {
         extra={<Button type="primary" icon={<PlusOutlined />} onClick={() => openGroupForm()}>Tạo nhóm khách hàng</Button>} />
       <ServiceGate module="CRM" loading={isLoading} error={error}>
         <p className="a-muted" style={{ marginBottom: 16 }}>
-          Tiêu chí được chỉnh ngay trên từng nhóm. Hệ thống ưu tiên nhóm nguy cơ rời bỏ; khách chưa từng có đơn thành công được xếp vào nhóm Thường.
+          Mỗi khách chỉ có một nhóm phân loại hệ thống (Thường, Tiềm năng, VIP hoặc Nguy cơ rời bỏ). Các nhóm tự tạo như “Thích Matcha” là nhãn bổ sung, nên khách VIP/Tiềm năng vẫn có thể đồng thời nằm trong đó.
         </p>
         <Row gutter={[16, 16]}>
           {data.map((group) => {
@@ -128,6 +133,7 @@ export function GroupsPage() {
             inactiveDays: values.inactiveDays,
             favoriteCategoryId: values.favoriteCategoryId,
             favoriteCoffeeId: values.favoriteCoffeeId,
+            purchasedCoffeeId: values.purchasedCoffeeId,
           }
           const hasCriteria = Object.values(rule).some((value) => value !== undefined && value !== null && value !== '')
           if (values.groupType === 'AUTOMATIC' && !hasCriteria) {
@@ -162,12 +168,20 @@ export function GroupsPage() {
           <Row gutter={16}>
             <Col span={12}><Form.Item name="name" label="Tên nhóm" rules={[{ required: true, whitespace: true, message: 'Nhập tên nhóm' }, { max: 100, message: 'Tên nhóm tối đa 100 ký tự' }]}><Input disabled={!!fixedCode} maxLength={100} showCount placeholder="Ví dụ: Khách thích Latte" /></Form.Item></Col>
             <Col span={12}><Form.Item name="groupType" label="Cách tạo nhóm" rules={[{ required: !fixedCode, message: 'Chọn cách tạo nhóm' }]}>
-              <Select disabled={!!fixedCode} onChange={(value) => { if (value === 'MANUAL') groupForm.setFieldsValue({ minTotalSpent: undefined, maxTotalSpent: undefined, minOrdersPerMonth: undefined, inactiveDays: undefined, favoriteCategoryId: undefined, favoriteCoffeeId: undefined }) }} options={[{ value: 'AUTOMATIC', label: 'Tự động theo tiêu chí' }, { value: 'MANUAL', label: 'Thêm khách thủ công' }]} />
+              <Select disabled={!!fixedCode} onChange={(value) => { if (value === 'MANUAL') groupForm.setFieldsValue({ minTotalSpent: undefined, maxTotalSpent: undefined, minOrdersPerMonth: undefined, inactiveDays: undefined, favoriteCategoryId: undefined, favoriteCoffeeId: undefined, purchasedCoffeeId: undefined }) }} options={[{ value: 'AUTOMATIC', label: 'Tự động theo tiêu chí' }, { value: 'MANUAL', label: 'Thêm khách thủ công' }]} />
             </Form.Item></Col>
             <Col span={24}><Form.Item name="description" label="Mô tả" labelCol={{ span: 4 }} wrapperCol={{ span: 20 }} rules={[{ max: 1000, message: 'Mô tả tối đa 1.000 ký tự' }]}><Input.TextArea disabled={!!fixedCode} rows={2} maxLength={1000} showCount /></Form.Item></Col>
           </Row>
           {groupType === 'AUTOMATIC' && <>
-            <p className="a-muted">{fixedCode ? 'Chỉnh tiêu chí của nhóm này. Lưu sẽ tính lại phân loại khách hàng.' : 'Có thể kết hợp nhiều tiêu chí. Khách hàng phải thỏa mãn tất cả tiêu chí đã nhập.'}</p>
+            <p className="a-muted">{fixedCode ? 'Chỉnh tiêu chí của nhóm này. Lưu sẽ tính lại phân loại khách hàng.' : 'Có thể kết hợp nhiều tiêu chí. Khách hàng phải thỏa mãn tất cả tiêu chí đã nhập. Nhóm này được phép chứa khách đồng thời thuộc VIP, Tiềm năng hoặc nhóm khác.'}</p>
+            {coffeesQuery.isError && <Alert style={{ marginBottom: 16 }} type="error" showIcon
+              message="Không tải được danh sách sản phẩm"
+              description={errorMessage(coffeesQuery.error, 'Kiểm tra kết nối app-core rồi tải lại danh sách.')}
+              action={<Button size="small" onClick={() => coffeesQuery.refetch()}>Tải lại</Button>} />}
+            {!coffeesQuery.isLoading && !coffeesQuery.isError && (coffeesQuery.data?.length ?? 0) === 0 &&
+              <Alert style={{ marginBottom: 16 }} type="warning" showIcon
+                message="Chưa có sản phẩm để chọn"
+                description="Thêm món trong mục Thực đơn trước, rồi mở lại hoặc tải lại trang này." />}
             <Row gutter={16}>
             <Col span={12}><Form.Item name="minTotalSpent" label="Chi tiêu tối thiểu (đ)" rules={[{ required: !!fixedCode && fixedCode !== 'REGULAR' && fixedCode !== 'CHURN_RISK', message: 'Nhập mức tối thiểu' }, { type: 'number', min: 0, message: 'Chi tiêu không được âm' }]}><InputNumber min={0} precision={0} style={{ width: '100%' }} /></Form.Item></Col>
             <Col span={12}><Form.Item name="maxTotalSpent" label="Chi tiêu tối đa (đ)" dependencies={['minTotalSpent']} rules={[
@@ -183,8 +197,23 @@ export function GroupsPage() {
             ]}><InputNumber min={0} precision={0} style={{ width: '100%' }} /></Form.Item></Col>
             <Col span={12}><Form.Item name="inactiveDays" label="Không mua trong ít nhất (ngày)" rules={[{ type: 'number', min: 1, max: 3650, message: 'Nhập từ 1 đến 3650 ngày' }]}><InputNumber min={1} max={3650} precision={0} style={{ width: '100%' }} /></Form.Item></Col>
               <Col span={12}><Form.Item name="minOrdersPerMonth" label="Số đơn thành công tối thiểu" rules={[{ type: 'number', min: 1, message: 'Số đơn phải lớn hơn 0' }]}><InputNumber min={1} precision={0} style={{ width: '100%' }} /></Form.Item></Col>
-              <Col span={12}><Form.Item name="favoriteCategoryId" label="ID danh mục yêu thích" rules={[{ type: 'number', min: 1, message: 'ID phải lớn hơn 0' }]}><InputNumber min={1} precision={0} style={{ width: '100%' }} /></Form.Item></Col>
-              <Col span={12}><Form.Item name="favoriteCoffeeId" label="ID cà phê yêu thích" rules={[{ type: 'number', min: 1, message: 'ID phải lớn hơn 0' }]}><InputNumber min={1} precision={0} style={{ width: '100%' }} /></Form.Item></Col>
+              <Col span={12}><Form.Item name="favoriteCategoryId" label="Danh mục yêu thích" rules={[{ type: 'number', min: 1, message: 'Chọn danh mục' }]}>
+                <Select allowClear showSearch optionFilterProp="label" loading={categoriesQuery.isLoading}
+                  placeholder="Chọn danh mục"
+                  options={(categoriesQuery.data ?? []).map((category) => ({ value: category.id, label: `#${category.id} · ${category.name}` }))} />
+              </Form.Item></Col>
+              <Col span={12}><Form.Item name="favoriteCoffeeId" label="Cà phê yêu thích" rules={[{ type: 'number', min: 1, message: 'Chọn cà phê' }]}>
+                <Select allowClear showSearch optionFilterProp="label" loading={coffeesQuery.isLoading}
+                  placeholder="Chọn cà phê"
+                  notFoundContent={coffeesQuery.isError ? 'Không tải được sản phẩm' : coffeesQuery.isLoading ? <Spin size="small" /> : 'Chưa có sản phẩm'}
+                  options={(coffeesQuery.data ?? []).map((coffee) => ({ value: coffee.id, label: `#${coffee.id} · ${coffee.name}` }))} />
+              </Form.Item></Col>
+              <Col span={12}><Form.Item name="purchasedCoffeeId" label="Đã mua sản phẩm" rules={[{ type: 'number', min: 1, message: 'Chọn sản phẩm' }]}>
+                <Select allowClear showSearch optionFilterProp="label" loading={coffeesQuery.isLoading}
+                  placeholder="Chọn cà phê đã mua"
+                  notFoundContent={coffeesQuery.isError ? 'Không tải được sản phẩm' : coffeesQuery.isLoading ? <Spin size="small" /> : 'Chưa có sản phẩm'}
+                  options={(coffeesQuery.data ?? []).map((coffee) => ({ value: coffee.id, label: `#${coffee.id} · ${coffee.name}` }))} />
+              </Form.Item></Col>
             </Row>
           </>}
           <Button type="primary" htmlType="submit" block loading={groupSave.isPending || configSave.isPending}>{fixedCode ? 'Lưu tiêu chí' : 'Lưu nhóm'}</Button>

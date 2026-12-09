@@ -4,7 +4,7 @@ export type InteractionChannel = 'CALL' | 'CHAT' | 'EMAIL' | 'IN_STORE' | 'NOTE'
 export type InteractionStatus = 'OPEN' | 'FOLLOW_UP' | 'CLOSED'
 export type FeedbackStatus = 'NEW' | 'IN_PROGRESS' | 'ESCALATED' | 'RESOLVED' | 'CLOSED'
 export type Sentiment = 'POSITIVE' | 'NEUTRAL' | 'NEGATIVE'
-export type GroupCriteria = 'SPENDING' | 'FREQUENCY' | 'RECENCY' | 'FAVORITE_COFFEE' | 'MANUAL'
+export type GroupCriteria = 'SPENDING' | 'FREQUENCY' | 'RECENCY' | 'FAVORITE_COFFEE' | 'PURCHASED_COFFEE' | 'MANUAL'
 
 // Nhãn hiển thị thống nhất cho enum phản hồi; giá trị API/database vẫn giữ nguyên để tương thích.
 export const CRM_FEEDBACK_LABELS = {
@@ -196,6 +196,7 @@ const criteriaType = (groupType: string, rule?: Record<string, unknown>): GroupC
   if (rule?.minSpend != null || rule?.maxSpend != null) return 'SPENDING'
   if (rule?.minOrders != null) return 'FREQUENCY'
   if (rule?.inactiveDays != null || rule?.lastOrderDays != null) return 'RECENCY'
+  if (rule?.purchasedCoffeeId != null) return 'PURCHASED_COFFEE'
   return 'FAVORITE_COFFEE'
 }
 
@@ -206,6 +207,7 @@ const toUiRule = (rule: Record<string, unknown> = {}) => ({
   inactiveDays: rule.inactiveDays ?? rule.lastOrderDays,
   favoriteCategoryId: rule.favoriteCategoryId,
   favoriteCoffeeId: rule.favoriteCoffeeId,
+  purchasedCoffeeId: rule.purchasedCoffeeId,
 })
 
 const fromUiRule = (type: GroupCriteria | undefined, rule: Record<string, unknown> = {}) => {
@@ -217,6 +219,7 @@ const fromUiRule = (type: GroupCriteria | undefined, rule: Record<string, unknow
     inactiveDays: rule.inactiveDays,
     favoriteCategoryId: rule.favoriteCategoryId,
     favoriteCoffeeId: rule.favoriteCoffeeId,
+    purchasedCoffeeId: rule.purchasedCoffeeId,
   }
   return Object.fromEntries(Object.entries(raw).filter(([, v]) => v !== undefined && v !== null && v !== ''))
 }
@@ -257,6 +260,8 @@ export const crmApi = {
     return crmClient.post<{ imported: number; failed: number; errors: { row: number; message: string }[] }>('/customers/import', form, { headers: { 'Content-Type': 'multipart/form-data' } }).then((r) => r.data)
   },
   customerHistory: (id: number) => crmClient.get<{ id: number; actor: string; before: Record<string, unknown>; after: Record<string, unknown>; changedAt: string }[]>(`/customers/${id}/history`).then((r) => r.data),
+  customerAuditLog: (id: number) => crmClient.get<any[]>(`/customers/${id}/audit-log`).then((r) => r.data),
+  recentCustomerAuditLog: (limit = 100) => crmClient.get<any[]>('/customers/audit-log', { params: { limit } }).then((r) => r.data),
   mergeCustomers: (keepId: number, duplicateId: number) =>
     crmClient.post(`/customers/${keepId}/merge`, null, { params: { duplicateId } }).then((r) => r.data),
   saveCustomerAddress: (customerId: number, address: Partial<CustomerAddress>) => {
@@ -267,12 +272,20 @@ export const crmApi = {
   },
   deleteCustomerAddress: (customerId: number, addressId: number) => crmClient.delete(`/customers/${customerId}/addresses/${addressId}`),
 
-  interactions: async (params?: { customerId?: number; status?: InteractionStatus }) => {
+  referralProgram: () => crmClient.get<any>('/referrals/program').then((r) => r.data),
+  saveReferralProgram: (body: { name: string; active: boolean; referrerRewardPoints: number; referredRewardPoints: number }) => crmClient.put('/referrals/program', body).then((r) => r.data),
+  referrals: () => crmClient.get<any[]>('/referrals/records').then((r) => r.data),
+  reviewReferral: (id: number, approve: boolean, note?: string) => crmClient.patch(`/referrals/records/${id}`, { approve, note }).then((r) => r.data),
+  referralReport: () => crmClient.get<any>('/referrals/report').then((r) => r.data),
+  customerReferralInfo: () => crmClient.get<{ active: boolean; code?: string; programName?: string; referrerRewardPoints?: number; referredRewardPoints?: number }>('/customer-portal/referrals/my-code').then((r) => r.data),
+  claimReferralCode: (code: string) => crmClient.post('/customer-portal/referrals/claim', { code }).then((r) => r.data),
+  myReferrals: () => crmClient.get<any[]>('/customer-portal/referrals/mine').then((r) => r.data),
+
+  interactions: async (params?: { customerId?: number; status?: InteractionStatus; channel?: InteractionChannel; search?: string; fromDate?: string; toDate?: string }) => {
     const r = await crmClient.get<Page<Interaction> | Interaction[]>('/interactions', {
-      params: { customerId: params?.customerId, page: 0, size: 100 },
+      params: { ...params, page: 0, size: 100 },
     })
-    const rows = content(r.data).map((i) => ({ ...i, createdAt: i.createdAt ?? (i as any).occurredAt, customerName: `Khách #${i.customerId}` }))
-    return params?.status ? rows.filter((i) => i.status === params.status) : rows
+    return content(r.data).map((i) => ({ ...i, createdAt: i.createdAt ?? (i as any).occurredAt, customerName: i.customerName ?? `Khách #${i.customerId}` }))
   },
   saveInteraction: (b: Partial<Interaction> & { customerId: number; channel: InteractionChannel }) => {
     const fields = { channel: b.channel, content: b.content, note: b.note, staffId: b.staffId, remindAt: b.remindAt, outcome: b.outcome, status: b.status, visibleToCustomer: b.visibleToCustomer }
@@ -281,7 +294,10 @@ export const crmApi = {
       : crmClient.post('/interactions', { ...fields, customerId: b.customerId })
     return request.then((r) => r.data)
   },
+  assignInteractionsBatch: (b: { customerIds: number[]; staffId: number; channel: InteractionChannel; content: string; note?: string; remindAt?: string }) =>
+    crmClient.post<{ assignedCustomers: number; staffId: number; channel: InteractionChannel; remindAt?: string }>('/interactions/bulk-assign', b).then((r) => r.data),
   closeInteraction: (id: number, outcome?: string) => crmClient.post(`/interactions/${id}/close`, { outcome }).then((r) => r.data),
+  deleteInteraction: (id: number) => crmClient.delete(`/interactions/${id}`),
   dueReminders: async () => {
     const r = await crmClient.get<Page<Interaction> | Interaction[]>('/interactions/reminders', { params: { page: 0, size: 100 } })
     return content(r.data)
@@ -297,9 +313,14 @@ export const crmApi = {
     const rows = content(r.data).map((f) => ({ ...f, customerName: f.customerName ?? `Khách #${f.customerId}` }))
     return status ? rows.filter((f) => f.status === status) : rows
   },
+  feedbackById: (id: number) => crmClient.get<Feedback>(`/feedbacks/${id}`).then((r) => r.data),
   feedbackSatisfactionMetrics: () => crmClient.get<{ csat_responses: number; csat_percent: number; nps_responses: number; nps: number }>('/feedbacks/satisfaction-metrics').then((r) => r.data),
   feedbackSurvey: (id: number) => crmClient.get<any>(`/feedbacks/${id}/survey`).then((r) => r.data),
   managerNotifications: (unreadOnly = true) => crmClient.get<any[]>('/feedbacks/manager-notifications', { params: { unreadOnly } }).then((r) => r.data),
+  feedbackSlaSettings: () => crmClient.get<{ maxResolutionHours: number }>('/feedbacks/sla-settings').then((r) => r.data),
+  saveFeedbackSla: (maxResolutionHours: number) => crmClient.put('/feedbacks/sla-settings', { maxResolutionHours }),
+  overdueFeedbacks: () => crmClient.get<any[]>('/feedbacks/overdue').then((r) => r.data),
+  feedbackSlaReport: () => crmClient.get<any[]>('/feedbacks/sla-report').then((r) => r.data),
   markManagerNotificationRead: (id: number) => crmClient.post(`/feedbacks/manager-notifications/${id}/read`).then((r) => r.data),
   updateFeedback: (id: number, b: Partial<Pick<Feedback, 'topic' | 'category' | 'issueType' | 'sentiment' | 'status' | 'escalated' | 'resolution' | 'satisfaction' | 'staffId'>>) =>
     crmClient.put(`/feedbacks/${id}`, b).then((r) => r.data),
@@ -319,8 +340,8 @@ export const crmApi = {
       topic: b.topic,
       content: b.content,
     }).then((r) => r.data),
-  submitFeedbackSurvey: (b: { fullName?: string; phone: string; topic?: string; content: string; satisfactionScore: number; recommendationScore: number; surveyChoices: string[] }) =>
-    crmClient.post('/feedbacks/public', b).then((r) => r.data),
+  submitFeedbackSurvey: (b: { content: string; satisfactionScore: number; recommendationScore: number; surveyChoices: string[] }) =>
+    crmClient.post('/customer-portal/feedbacks', b).then((r) => r.data),
 
   customerPortalFeedbacks: async () => {
     const r = await crmClient.get<Page<CustomerPortalFeedback> | CustomerPortalFeedback[]>('/customer-portal/feedbacks', { params: { page: 0, size: 100 } })
@@ -414,6 +435,11 @@ export const crmApi = {
   compareCustomerPeriods: (customerId: number, firstFrom: string, firstTo: string, secondFrom: string, secondTo: string) =>
     crmClient.get<any>(`/insights/customers/${customerId}/period-comparison`, { params: { firstFrom, firstTo, secondFrom, secondTo } }).then((r) => r.data),
   compareGroups: (groupIds: number[], fromDate?: string, toDate?: string) => crmClient.get<any[]>('/insights/groups/compare', { params: { groupIds, fromDate, toDate } }).then((r) => r.data),
+  advancedRfm: (fromDate?: string, toDate?: string) => crmClient.get<any[]>('/insights/rfm', { params: { fromDate, toDate } }).then((r) => r.data),
+  purchasePeaks: (fromDate?: string, toDate?: string) => crmClient.get<{ days: any[]; hours: any[] }>('/insights/purchase-peaks', { params: { fromDate, toDate } }).then((r) => r.data),
+  repurchaseCohorts: (fromMonth: string, toMonth: string, months = 12) => crmClient.get<any[]>('/insights/repurchase-cohorts', { params: { fromMonth, toMonth, months } }).then((r) => r.data),
+  staffCareReport: (fromDate?: string, toDate?: string) => crmClient.get<any[]>('/insights/staff-care', { params: { fromDate, toDate } }).then((r) => r.data),
+  clvEstimates: (limit = 100) => crmClient.get<any[]>('/insights/clv-estimates', { params: { limit } }).then((r) => r.data),
   exportInsightsCsv: (data: CustomerInsights, comparison: any[] = []) => {
     const csv = (rows: unknown[][]) => rows.map((row) => row.map((cell) => {
       let value = cell == null ? '' : String(cell)
