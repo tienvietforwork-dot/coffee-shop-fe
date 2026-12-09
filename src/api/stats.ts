@@ -29,7 +29,7 @@ export interface StatsSavedView {
   createdAt?: string
   updatedAt?: string
 }
-export interface StatsSavedViewRequest extends Omit<StatsSavedView, 'id' | 'createdAt' | 'updatedAt'> {}
+export type StatsSavedViewRequest = Omit<StatsSavedView, 'id' | 'createdAt' | 'updatedAt'>
 export interface StatsDailySnapshot {
   date: string
   orders: number
