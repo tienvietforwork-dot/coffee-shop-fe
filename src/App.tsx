@@ -1,18 +1,22 @@
 import { lazy, Suspense } from 'react'
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { App as AntApp, ConfigProvider, Spin } from 'antd'
+import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { App as AntApp, ConfigProvider, Spin, message } from 'antd'
+import type { AxiosError } from 'axios'
+import { errorMessage } from '@/api/client'
 import viVN from 'antd/locale/vi_VN'
 import dayjs from 'dayjs'
 import 'dayjs/locale/vi'
 import { GuestLayout } from '@/guest/GuestLayout'
 import { MenuPage } from '@/guest/MenuPage'
+import { HomePage } from '@/guest/HomePage'
 import { CheckoutPage } from '@/guest/CheckoutPage'
 import { OrderTrackingPage } from '@/guest/OrderTrackingPage'
 import { PaymentResultPage } from '@/guest/PaymentResultPage'
 import { MyOrdersPage } from '@/guest/MyOrdersPage'
 import { TableEntryPage } from '@/guest/TableEntryPage'
 import { FeedbackPage } from '@/guest/FeedbackPage'
+import { RewardsPage } from '@/guest/RewardsPage'
 import { AdminLayout } from '@/admin/AdminLayout'
 import { LoginPage } from '@/admin/LoginPage'
 import { AdminHome, Guard, RequireAdmin } from '@/admin/ProtectedRoute'
@@ -34,6 +38,7 @@ const AuditLogsPage = lazy(() => import('@/admin/pages/AuditLogsPage').then((m) 
 const PaymentReconciliationPage = lazy(() => import('@/admin/pages/PaymentReconciliationPage').then((m) => ({ default: m.PaymentReconciliationPage })))
 const InvoicesPage = lazy(() => import('@/admin/pages/InvoicesPage').then((m) => ({ default: m.InvoicesPage })))
 const NotificationsPage = lazy(() => import('@/admin/pages/NotificationsPage').then((m) => ({ default: m.NotificationsPage })))
+const ChatbotPage = lazy(() => import('@/admin/pages/ChatbotPage').then((m) => ({ default: m.ChatbotPage })))
 const TablesPage = lazy(() => import('@/admin/pages/TablesPage').then((m) => ({ default: m.TablesPage })))
 const StaffPage = lazy(() => import('@/admin/pages/StaffPage').then((m) => ({ default: m.StaffPage })))
 const RolesPage = lazy(() => import('@/admin/pages/RolesPage').then((m) => ({ default: m.RolesPage })))
@@ -49,7 +54,6 @@ const ReferralsPage = lazy(() => import('@/admin/pages/crm/ReferralsPage').then(
 const MerchandisingAnalyticsPage = lazy(() => import('@/admin/pages/MerchandisingAnalyticsPage').then(m => ({ default: m.MerchandisingAnalyticsPage })))
 const MerchandisingSchedulePage = lazy(() => import('@/admin/pages/MerchandisingSchedulePage').then(m => ({ default: m.MerchandisingSchedulePage })))
 const ProductPlacementPage = lazy(() => import('@/admin/pages/ProductPlacementPage').then((m) => ({ default: m.ProductPlacementPage })))
-const RecommendationPage = lazy(() => import('@/admin/pages/RecommendationPage').then(m => ({ default: m.RecommendationPage })))
 const UpsellPage = lazy(() => import('@/admin/pages/UpsellPage').then(m => ({ default: m.UpsellPage })))
 const ProductBundlesPage = lazy(() => import('@/admin/pages/ProductBundlesPage').then((m) => ({ default: m.ProductBundlesPage })))
 const PromotionsPage = lazy(() => import('@/admin/pages/promotions/PromotionsPage').then((m) => ({ default: m.PromotionsPage })))
@@ -59,6 +63,15 @@ const PromotionAnalyticsPage = lazy(() => import('@/admin/pages/promotions/Promo
 dayjs.locale('vi')
 
 const queryClient = new QueryClient({
+  // Mọi lần tải dữ liệu thất bại (máy chủ tắt, 5xx, 403…) đều báo cho người dùng, kể cả trang không tự hiện lỗi.
+  // Cùng nội dung lỗi chỉ hiện một thông báo; 401 đã có luồng đăng nhập lại; meta.silentError để trang tự xử lý.
+  queryCache: new QueryCache({
+    onError: (err, query) => {
+      if (query.meta?.silentError || (err as AxiosError)?.response?.status === 401) return
+      const text = errorMessage(err, 'Không tải được dữ liệu')
+      message.error({ content: text, key: `query-error:${text}`, duration: 5 })
+    },
+  }),
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false, staleTime: 10_000 } },
 })
 
@@ -66,8 +79,50 @@ const theme = {
   token: {
     colorPrimary: '#6f4e37',
     colorLink: '#8a5a3b',
-    borderRadius: 10,
+    colorSuccess: '#43805a',
+    colorWarning: '#c8873a',
+    colorError: '#bd5b4c',
+    colorText: '#2b211c',
+    colorTextSecondary: '#817268',
+    colorBorder: '#e7ddd2',
+    colorBorderSecondary: '#eee7df',
+    colorBgLayout: '#f7f4ef',
+    colorBgContainer: '#fffdfa',
+    borderRadius: 11,
+    borderRadiusLG: 17,
+    controlHeight: 40,
     fontFamily: "'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', sans-serif",
+  },
+  components: {
+    Button: {
+      borderRadius: 10,
+      primaryShadow: '0 5px 12px rgba(111, 78, 55, 0.16)',
+    },
+    Card: {
+      borderRadiusLG: 17,
+      bodyPadding: 20,
+      headerHeight: 54,
+      headerFontSize: 15,
+    },
+    Table: {
+      borderRadius: 12,
+      headerBg: '#f8f5f1',
+      headerColor: '#514239',
+      rowHoverBg: '#fbf7f2',
+      borderColor: '#eee6dd',
+      cellPaddingBlock: 13,
+      cellPaddingInline: 15,
+    },
+    Modal: {
+      borderRadiusLG: 17,
+      titleFontSize: 18,
+    },
+    Tabs: {
+      inkBarColor: '#c8873a',
+      itemSelectedColor: '#6f4e37',
+      itemHoverColor: '#9a6947',
+      itemActiveColor: '#4a2e20',
+    },
   },
 }
 
@@ -80,11 +135,13 @@ export default function App() {
             <Routes>
               {/* Guest ordering site – no login */}
               <Route element={<GuestLayout />}>
-                <Route path="/" element={<MenuPage />} />
+                <Route path="/" element={<HomePage />} />
+                <Route path="/menu" element={<MenuPage />} />
                 <Route path="/checkout" element={<CheckoutPage />} />
                 <Route path="/order/:code" element={<OrderTrackingPage />} />
                 <Route path="/payment/result" element={<PaymentResultPage />} />
                 <Route path="/orders" element={<MyOrdersPage />} />
+                <Route path="/rewards" element={<RewardsPage />} />
                 <Route path="/feedback" element={<FeedbackPage />} />
                 <Route path="/account" element={<AccountPage />} />
               </Route>
@@ -106,7 +163,7 @@ export default function App() {
                   <Route path="/admin/merchandising-analytics" element={<Guard perm="stats"><MerchandisingAnalyticsPage /></Guard>} />
                   <Route path="/admin/merchandising-schedule" element={<Guard perm="menu"><MerchandisingSchedulePage /></Guard>} />
                   <Route path="/admin/product-placement" element={<Guard perm="menu"><ProductPlacementPage /></Guard>} />
-                  <Route path="/admin/recommendation" element={<Guard perm="menu"><RecommendationPage /></Guard>} />
+                  <Route path="/admin/recommendation" element={<Navigate to="/admin/upsell" replace />} />
                   <Route path="/admin/upsell" element={<Guard perm="menu"><UpsellPage /></Guard>} />
                   <Route path="/admin/cross-sell" element={<Navigate to="/admin" replace />} />
                   <Route path="/admin/product-bundles" element={<Guard perm="menu"><ProductBundlesPage /></Guard>} />
@@ -120,6 +177,7 @@ export default function App() {
                   <Route path="/admin/delivery-zones" element={<Navigate to="/admin/shipments?tab=fee" replace />} />
                   <Route path="/admin/invoices" element={<Guard perm="invoices"><InvoicesPage /></Guard>} />
                   <Route path="/admin/notifications" element={<Guard perm="notifications"><NotificationsPage /></Guard>} />
+                  <Route path="/admin/chatbot" element={<Guard perm="chatbot"><ChatbotPage /></Guard>} />
                   <Route path="/admin/tables" element={<Guard perm="tables"><TablesPage /></Guard>} />
                   <Route path="/admin/crm/customers" element={<Guard perm="crm.customers"><CustomerManagementPage /></Guard>} />
                   <Route path="/admin/crm/customer-quality" element={<Guard perm="crm.customers"><CustomerManagementPage legacyQualityRoute /></Guard>} />
@@ -130,6 +188,7 @@ export default function App() {
                   <Route path="/admin/crm/referrals" element={<Guard perm="crm.groups"><ReferralsPage /></Guard>} />
                   <Route path="/admin/promotions" element={<Guard perm="promotions"><PromotionsPage /></Guard>} />
                   <Route path="/admin/vouchers" element={<Guard perm="vouchers"><VouchersPage /></Guard>} />
+                  <Route path="/admin/vouchers/voucher-templates" element={<Guard perm="vouchers"><VouchersPage /></Guard>} />
                   <Route path="/admin/promotions/analytics" element={<Guard perm="promotions.analytics"><PromotionAnalyticsPage /></Guard>} />
                   <Route path="/admin/stats" element={<Guard perm="stats"><StatsPage /></Guard>} />
                   <Route path="/admin/stats/customers" element={<Guard perm="stats"><CustomerAnalyticsPage /></Guard>} />

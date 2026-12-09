@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Avatar, Button, Dropdown, Form, Input, Modal, Select, Space, Table, Tag } from 'antd'
+import { Avatar, Button, Dropdown, Form, Input, Modal, Popconfirm, Select, Space, Table, Tag } from 'antd'
 import { PlusOutlined, DownOutlined, ExperimentOutlined, PrinterOutlined } from '@ant-design/icons'
 import { coreApi, type CoffeePayload } from '@/api/core'
 import type { Coffee, CoffeeStatus } from '@/api/types'
@@ -13,6 +13,10 @@ import { ImageUpload, type ImageValue } from '../components/ImageUpload'
 import { RecipeDrawer } from '../components/RecipeDrawer'
 import { PrintRecipesModal } from '../components/PrintRecipesModal'
 import { P, usePerm } from '@/lib/perm'
+import { matches } from '@/lib/search'
+
+/** lọc trạng thái: các trạng thái món + "tự hết món" (hệ thống đánh hết vì thiếu nguyên liệu) */
+type StatusFilter = CoffeeStatus | 'AUTO_SOLD_OUT'
 
 export function CoffeesPage() {
   const { can } = usePerm()
@@ -25,13 +29,18 @@ export function CoffeesPage() {
   const [printing, setPrinting] = useState(false)
   const [cat, setCat] = useState<number>()
   const [q, setQ] = useState('')
-  const save = useAction((v: CoffeePayload & { id?: number }) => (v.id ? coreApi.updateCoffee(v.id, v) : coreApi.createCoffee(v)), [['coffees'], ['menu']])
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>()
+  const save = useAction(
+    (v: CoffeePayload & { id?: number }) => (v.id ? coreApi.updateCoffee(v.id, v) : coreApi.createCoffee(v)),
+    [['coffees'], ['menu'], ['merch-coffees'], ['merch-bundles'], ['merch-public-bundles']],
+  )
   const setStatus = useAction((v: { id: number; status: CoffeeStatus }) => coreApi.setCoffeeStatus(v.id, v.status), [['coffees'], ['menu']], 'Đã cập nhật')
+  const remove = useAction(coreApi.deleteCoffee, [['coffees'], ['menu'], ['merch-coffees'], ['merch-bundles'], ['merch-public-bundles']], 'Đã xóa')
 
-  const rows = useMemo(() => {
-    const s = q.trim().toLowerCase()
-    return data.filter((c) => (!cat || c.categoryId === cat) && (!s || c.name.toLowerCase().includes(s) || !!c.code?.toLowerCase().includes(s)))
-  }, [data, cat, q])
+  const rows = useMemo(() => data.filter((c) => (!cat || c.categoryId === cat)
+    && (!statusFilter || (statusFilter === 'AUTO_SOLD_OUT' ? c.autoSoldOut && c.status === 'SOLD_OUT' : c.status === statusFilter))
+    && matches(q, c.name, c.code)), [data, cat, statusFilter, q])
+  const autoSoldOut = data.filter((c) => c.autoSoldOut && c.status === 'SOLD_OUT').length
 
   return (
     <>
@@ -47,7 +56,9 @@ export function CoffeesPage() {
       />
       <Space style={{ marginBottom: 12 }} wrap>
         <Select allowClear placeholder="Danh mục" style={{ width: 180 }} value={cat} onChange={setCat} options={categories.map((c) => ({ value: c.id, label: c.name }))} />
-        <Input.Search allowClear placeholder="Tìm theo tên hoặc mã" onSearch={setQ} />
+        <Select<StatusFilter> allowClear placeholder="Trạng thái" style={{ width: 230 }} value={statusFilter} onChange={setStatusFilter}
+          options={[...options(COFFEE_STATUS), { value: 'AUTO_SOLD_OUT', label: `Tự hết món · thiếu nguyên liệu (${autoSoldOut})` }]} />
+        <Input.Search allowClear placeholder="Tìm theo tên hoặc mã" value={q} onChange={(e) => setQ(e.target.value)} />
       </Space>
       <Table
         rowKey="id"
@@ -71,10 +82,16 @@ export function CoffeesPage() {
             </>,
           },
           {
-            title: '', width: 180, render: (_, c) => (
+            title: '', width: 240, render: (_, c) => (
               <Space>
                 <Button size="small" icon={<ExperimentOutlined />} onClick={() => setRecipeFor({ coffee: c, edit: false })}>Công thức</Button>
                 {isAdmin && <Button size="small" onClick={() => setEdit(c)}>Sửa</Button>}
+                {isAdmin && (
+                  <Popconfirm title={`Xóa ${c.name}?`} description="Món sẽ biến khỏi thực đơn; đơn hàng cũ vẫn giữ nguyên." okText="Xóa"
+                    okButtonProps={{ danger: true }} cancelText="Hủy" onConfirm={() => remove.mutate(c.id)}>
+                    <Button size="small" danger>Xóa</Button>
+                  </Popconfirm>
+                )}
               </Space>
             ),
           },

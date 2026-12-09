@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Button, DatePicker, Input, Segmented, Select, Space, Table, Tag, Typography } from 'antd'
+import { Button, DatePicker, Input, Segmented, Select, Space, Table, Tag, Tooltip, Typography } from 'antd'
 import { DownloadOutlined, SearchOutlined } from '@ant-design/icons'
 import dayjs, { type Dayjs } from 'dayjs'
 import { coreApi } from '@/api/core'
@@ -30,7 +30,17 @@ export function AuditLogsPage() {
   const [keyword, setKeyword] = useState('')
   const kw = useDebounced(keyword, 400)
   const [page, setPage] = useState(1)
-  const params = { from: range[0].format('YYYY-MM-DD'), to: range[1].format('YYYY-MM-DD'), username, module, failed, keyword: kw || undefined }
+  /** lịch sử thay đổi của một bản ghi (vd. hồ sơ khách số 32): lọc theo chức năng + mã bản ghi */
+  const [entityId, setEntityId] = useState('')
+  const eid = useDebounced(entityId.trim(), 400)
+  const params = { from: range[0].format('YYYY-MM-DD'), to: range[1].format('YYYY-MM-DD'), username, module, failed, keyword: kw || undefined, entityId: eid || undefined }
+  const historyOf = (a: AuditLog) => {
+    if (!a.entityId) return
+    setModule(a.module)
+    setEntityId(a.entityId)
+    setRange([dayjs().subtract(180, 'day'), dayjs()]) // nhật ký giữ 180 ngày: xem toàn bộ lịch sử bản ghi
+    setPage(1)
+  }
   const { data, isLoading } = useQuery({ queryKey: ['audit-logs', params, page], queryFn: () => coreApi.auditLogs({ ...params, page: page - 1, size: 50 }) })
   const { data: filters } = useQuery({ queryKey: ['audit-filters'], queryFn: coreApi.auditFilters })
 
@@ -45,6 +55,9 @@ export function AuditLogsPage() {
         <Select allowClear showSearch optionFilterProp="label" placeholder="Chức năng" style={{ width: 190 }} value={module} onChange={(v) => { setModule(v); setPage(1) }}
           options={(filters?.modules ?? []).map((m) => ({ value: m, label: moduleName(m) }))} />
         <Input allowClear prefix={<SearchOutlined />} placeholder="Mã phiếu, nội dung…" value={keyword} onChange={(e) => { setKeyword(e.target.value); setPage(1) }} style={{ width: 200 }} />
+        <Tooltip title="Xem lịch sử thay đổi của một bản ghi: chọn chức năng (vd. Khách hàng) rồi nhập mã bản ghi, hoặc bấm vào mã ở cột Bản ghi">
+          <Input allowClear placeholder="Mã bản ghi" value={entityId} onChange={(e) => { setEntityId(e.target.value); setPage(1) }} style={{ width: 130 }} />
+        </Tooltip>
         <Segmented value={failed ? 'fail' : 'all'} onChange={(v) => { setFailed(v === 'fail'); setPage(1) }} options={[{ value: 'all', label: 'Tất cả' }, { value: 'fail', label: 'Chỉ lỗi' }]} />
       </Space>
       <Table<AuditLog> rowKey="id" size="small" loading={isLoading} dataSource={data?.items ?? []} scroll={{ x: 1000 }}
@@ -55,7 +68,10 @@ export function AuditLogsPage() {
           { title: 'Người thao tác', dataIndex: 'username', render: (v) => v ?? <span className="a-muted">Khách</span> },
           { title: 'Chức năng', dataIndex: 'module', render: moduleName },
           { title: 'Thao tác', dataIndex: 'action', render: (v: string) => <Tag>{ACTION[v] ?? v}</Tag> },
-          { title: 'Bản ghi', dataIndex: 'entityId', render: (v) => v ?? '—' },
+          {
+            title: 'Bản ghi', dataIndex: 'entityId',
+            render: (v, a) => (v ? <Tooltip title="Xem toàn bộ lịch sử thay đổi của bản ghi này"><a onClick={(e) => { e.stopPropagation(); historyOf(a) }}>{v}</a></Tooltip> : '—'),
+          },
           { title: 'Kết quả', dataIndex: 'statusCode', render: (v: number) => (v < 400 ? <Tag color="green">Thành công</Tag> : <Tag color="red">Lỗi {v}</Tag>) },
           { title: 'IP', dataIndex: 'ip', responsive: ['lg'] },
         ]} />

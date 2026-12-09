@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Button, DatePicker, Form, Input, InputNumber, Modal, Popconfirm, Radio, Segmented, Select, Space, Switch, Table, Tag, TimePicker, Tooltip } from 'antd'
-import { DownloadOutlined, LeftOutlined, PlusOutlined, RightOutlined } from '@ant-design/icons'
+import { DownloadOutlined, LeftOutlined, PlusOutlined, RightOutlined, SearchOutlined } from '@ant-design/icons'
+import { matches } from '@/lib/search'
 import dayjs, { type Dayjs } from 'dayjs'
 import { coreApi } from '@/api/core'
 import type { AttendanceState, ShiftAssignment, Staff, TimesheetRow, WorkShift } from '@/api/types'
@@ -31,6 +32,8 @@ export function WorkShiftsPage() {
   const { data: staff = [] } = useQuery({ queryKey: ['staff'], queryFn: coreApi.staff })
   const { data: schedule = [] } = useQuery({ queryKey: ['schedule', range], queryFn: () => coreApi.schedule(range), enabled: tab === 'week' })
   const working = staff.filter((s) => s.workStatus !== 'RESIGNED')
+  const [keyword, setKeyword] = useState('')
+  const workingRows = working.filter((s) => matches(keyword, s.fullName, s.position, s.phone))
   const keys = [['schedule'], ['timesheet'], ['my-shifts']]
   const assign = useAction(coreApi.assignShift, keys, 'Đã xếp ca')
   const unassign = useAction(coreApi.unassignShift, keys, 'Đã gỡ ca')
@@ -85,8 +88,12 @@ export function WorkShiftsPage() {
   return (
     <>
       <PageHeader title="Phân ca & chấm công" subtitle="Xếp ca theo tuần · nhân viên tự chấm vào / ra · bảng chấm công tháng" />
-      <Segmented value={tab} onChange={(v) => setTab(v as typeof tab)} style={{ marginBottom: 12 }}
-        options={[{ value: 'week', label: 'Lịch tuần' }, { value: 'shifts', label: 'Ca mẫu' }, { value: 'sheet', label: 'Bảng chấm công' }]} />
+      <Space wrap style={{ marginBottom: 12 }}>
+        <Segmented value={tab} onChange={(v) => setTab(v as typeof tab)}
+          options={[{ value: 'week', label: 'Lịch tuần' }, { value: 'shifts', label: 'Ca mẫu' }, { value: 'sheet', label: 'Bảng chấm công' }]} />
+        {tab !== 'shifts' && <Input allowClear prefix={<SearchOutlined />} placeholder="Tìm nhân viên, vị trí" style={{ width: 220 }}
+          value={keyword} onChange={(e) => setKeyword(e.target.value)} />}
+      </Space>
 
       {tab === 'week' && <>
         <Space style={{ marginBottom: 12 }}>
@@ -96,7 +103,7 @@ export function WorkShiftsPage() {
           <Button onClick={() => setWeekStart(dayjs().startOf('week').add(1, 'day'))}>Tuần này</Button>
           <Button type="primary" icon={<PlusOutlined />} onClick={() => openAssign()}>Xếp ca</Button>
         </Space>
-        <Table<Staff> rowKey="id" size="small" pagination={false} dataSource={working} scroll={{ x: 1000 }} bordered
+        <Table<Staff> rowKey="id" size="small" pagination={false} dataSource={workingRows} scroll={{ x: 1000 }} bordered
           columns={[
             { title: 'Nhân viên', fixed: 'left', width: 160, render: (_, s) => <><b>{s.fullName}</b><div className="a-muted small">{s.position}</div></> },
             ...days.map((d) => ({
@@ -131,7 +138,7 @@ export function WorkShiftsPage() {
           <Button icon={<DownloadOutlined />} onClick={() => coreApi.timesheetExcel(month.format('YYYY-MM'))}>Xuất Excel</Button>
           <span className="a-muted small">Số = giờ công · P nghỉ phép · KL nghỉ không lương · V vắng · ? quên chấm ra</span>
         </Space>
-        <Table<TimesheetRow> rowKey="staffId" size="small" pagination={false} dataSource={sheet?.rows ?? []} scroll={{ x: 1600 }} bordered
+        <Table<TimesheetRow> rowKey="staffId" size="small" pagination={false} dataSource={(sheet?.rows ?? []).filter((r) => matches(keyword, r.staffName, r.position))} scroll={{ x: 1600 }} bordered
           columns={[
             { title: 'Nhân viên', dataIndex: 'staffName', fixed: 'left', width: 150 },
             ...Array.from({ length: sheet?.daysInMonth ?? 0 }, (_, i) => ({

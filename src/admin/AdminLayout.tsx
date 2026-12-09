@@ -8,7 +8,7 @@ import {
   GiftOutlined, TagsOutlined, FundOutlined, LineChartOutlined, LogoutOutlined, ArrowLeftOutlined,
   SafetyCertificateOutlined, KeyOutlined, StarOutlined, SwapOutlined,
   DollarOutlined, ScheduleOutlined, FileSearchOutlined,
-  CreditCardOutlined, FileTextOutlined, NotificationOutlined, SearchOutlined, NodeIndexOutlined, SyncOutlined,
+  CreditCardOutlined, FileTextOutlined, NotificationOutlined, SearchOutlined, NodeIndexOutlined, SyncOutlined, RobotOutlined,
 } from '@ant-design/icons'
 import type { ReactNode } from 'react'
 import { useAuthStore } from '@/store/authStore'
@@ -37,6 +37,8 @@ const GROUPS: { label: string; icon: ReactNode; items: Entry[] }[] = [
       { key: '/admin/my-deliveries', icon: <NodeIndexOutlined />, label: 'Đơn giao của tôi', perm: P.MY_DELIVERIES },
       { key: '/admin/subscriptions', icon: <SyncOutlined />, label: 'Gói giao định kỳ', perm: P.SUBSCRIPTIONS },
       { key: '/admin/incidents', icon: <WarningOutlined />, label: 'Sự cố đơn hàng', perm: P.INCIDENTS },
+      { key: '/admin/notifications', icon: <NotificationOutlined />, label: 'Thông báo Zalo / SMS / Email', perm: P.NOTIFICATIONS },
+      { key: '/admin/chatbot', icon: <RobotOutlined />, label: 'Chatbot', perm: P.CHATBOT },
       { key: '/admin/tables', icon: <TableOutlined />, label: 'Bàn & mã QR', perm: P.TABLES },
     ],
   },
@@ -65,8 +67,8 @@ const GROUPS: { label: string; icon: ReactNode; items: Entry[] }[] = [
       { key: '/admin/product-placement', icon: <StarOutlined />, label: 'Trưng bày sản phẩm', perm: P.MENU },
       { key: '/admin/merchandising-analytics', icon: <BarChartOutlined />, label: 'Merchandising Analytics', perm: P.STATS },
       { key: '/admin/merchandising-schedule', icon: <StarOutlined />, label: 'Lịch trưng bày', perm: P.MENU },
-      { key: '/admin/recommendation', icon: <StarOutlined />, label: 'Gợi ý', perm: P.MENU },
-      { key: '/admin/upsell', icon: <SwapOutlined />, label: 'Nâng cấp món', perm: P.MENU },
+      // { key: '/admin/recommendation', icon: <StarOutlined />, label: 'Gợi ý', perm: P.MENU },
+      { key: '/admin/upsell', icon: <SwapOutlined />, label: 'Gợi ý sản phẩm', perm: P.MENU },
       { key: '/admin/product-bundles', icon: <GiftOutlined />, label: 'Combo sản phẩm', perm: P.MENU },
     ],
   },
@@ -77,7 +79,6 @@ const GROUPS: { label: string; icon: ReactNode; items: Entry[] }[] = [
       { key: '/admin/work-shifts', icon: <ScheduleOutlined />, label: 'Phân ca & chấm công', perm: P.WORK_SHIFTS },
       { key: '/admin/users', icon: <UserOutlined />, label: 'Tài khoản', perm: P.USERS },
       { key: '/admin/roles', icon: <SafetyCertificateOutlined />, label: 'Phân quyền', perm: P.ROLES },
-      { key: '/admin/notifications', icon: <NotificationOutlined />, label: 'Tin nhắn khách hàng', perm: P.NOTIFICATIONS },
       { key: '/admin/audit-logs', icon: <FileSearchOutlined />, label: 'Nhật ký thao tác', perm: P.AUDIT_LOGS },
     ],
   },

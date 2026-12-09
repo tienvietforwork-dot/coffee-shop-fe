@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Badge, Button, DatePicker, Segmented, Select, Space, Table, Tag, Tooltip } from 'antd'
-import { AppstoreOutlined, UnorderedListOutlined, ReloadOutlined } from '@ant-design/icons'
+import { Badge, Button, DatePicker, Input, Segmented, Select, Space, Table, Tag, Tooltip } from 'antd'
+import { AppstoreOutlined, UnorderedListOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons'
 import { useNavigate } from 'react-router-dom'
 import dayjs, { type Dayjs } from 'dayjs'
 import { coreApi } from '@/api/core'
@@ -12,6 +12,7 @@ import { PageHeader } from '../components/PageHeader'
 import { StatusTag } from '../components/StatusTag'
 import { OrderActions } from '../components/OrderActions'
 import { OrderDetailDrawer } from '../components/OrderDetailDrawer'
+import { matches } from '@/lib/search'
 import { customerText, itemCodes, receiveText, totalDiscount } from '@/lib/orderInfo'
 
 /**
@@ -43,13 +44,16 @@ export function OrdersBoardPage() {
   const [status, setStatus] = useState<OrderStatus>()
   const [channel, setChannel] = useState<OrderChannel>()
   const [openId, setOpenId] = useState<number | null>(null)
+  const [keyword, setKeyword] = useState('')
 
   const params = { from: range[0].format('YYYY-MM-DD'), to: range[1].format('YYYY-MM-DD'), channel, status: view === 'list' ? status : undefined }
-  const { data: orders = [], isFetching, refetch } = useQuery({
+  const { data: allOrders = [], isFetching, refetch } = useQuery({
     queryKey: ['orders', params],
     queryFn: () => coreApi.orders(params),
     refetchInterval: 30000,
   })
+  const orders = useMemo(() => allOrders.filter((o) => matches(keyword, o.orderCode, o.customerName, o.customerPhone,
+    o.shipment?.recipientName, o.shipment?.recipientPhone, o.tableNo)), [allOrders, keyword])
   // lần giao sắp tới của gói định kỳ (đơn chưa tự tạo) trong khoảng ngày đang xem
   const days = useMemo(() => {
     const out: string[] = []
@@ -101,6 +105,8 @@ export function OrdersBoardPage() {
         subtitle="Đơn tại quầy, QR tại bàn và online — cập nhật realtime"
         extra={
           <Space wrap>
+            <Input allowClear prefix={<SearchOutlined />} placeholder="Mã đơn, khách, SĐT, bàn" style={{ width: 220 }}
+              value={keyword} onChange={(e) => setKeyword(e.target.value)} />
             <DatePicker.RangePicker value={range} onChange={(v) => v && setRange([v[0]!, v[1]!])} format="DD/MM" allowClear={false} />
             <Select allowClear placeholder="Kênh" style={{ width: 130 }} value={channel} onChange={setChannel} options={options(ORDER_CHANNEL)} />
             {view === 'list' && <Select allowClear placeholder="Trạng thái" style={{ width: 150 }} value={status} onChange={setStatus} options={options(ORDER_STATUS)} />}
