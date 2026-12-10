@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   App, Avatar, Button, Card, Col, Form, Input, InputNumber, Modal, Popconfirm, Row, Select, Space, Table, Tag,
-  Typography, DatePicker, Empty, Alert,
+  Typography, Alert,
 } from 'antd'
 import dayjs from 'dayjs'
 import { coreApi } from '@/api/core'
@@ -21,8 +22,6 @@ type BundleForm = {
   description?: string
   image?: ImageValue
   bundlePrice?: number
-  startsAt?: dayjs.Dayjs
-  endsAt?: dayjs.Dayjs
   items: { coffeeId?: number; quantity?: number }[]
 }
 
@@ -37,12 +36,22 @@ const componentSignature = (items: { coffeeId: number; quantity: number }[]) =>
 const bundleSignature = (bundle: Bundle) => {
   if (bundle.items.length < 2 || bundle.items.length > MAX_BUNDLE_COMPONENTS
     || bundle.items.some((item) => item.optional || item.choiceGroup?.trim())) return null
-  return componentSignature(bundle.items.map((item) => ({ coffeeId: item.coffee.id, quantity: item.quantity })))
+  const items = bundle.items.map((item) => ({ coffeeId: item.coffee.id, quantity: item.quantity }))
+  if (new Set(items.map((item) => item.coffeeId)).size !== items.length) return null
+  return componentSignature(items)
 }
+
+const storeEligible = (bundle: Bundle) => bundle.status === 'ACTIVE'
+  && bundle.availableNow
+  && bundleSignature(bundle) !== null
+  && bundle.items.every((item) => item.coffee.categoryType === 'DRINK' && isSellable(item.coffee))
+  && Number(bundle.bundlePrice) > 0
+  && Number(bundle.bundlePrice) <= Number(bundle.standalonePrice)
 
 export function ProductBundlesPage() {
   const { message } = App.useApp()
   const qc = useQueryClient()
+  const navigate = useNavigate()
   const { data = [], isLoading, isError, refetch } = useQuery({
     queryKey: ['merch-bundles'], queryFn: merchandisingApi.bundles,
   })
@@ -64,19 +73,46 @@ export function ProductBundlesPage() {
         .flatMap((group) => group.map((bundle) => bundle.id)),
     )
   }, [data])
+  const customerVisibleBundleIds = useMemo(() => {
+    const eligibleByConfiguration = new Map<string, Bundle[]>()
+    for (const bundle of data) {
+      if (!storeEligible(bundle)) continue
+      const signature = bundleSignature(bundle)!
+      eligibleByConfiguration.set(signature, [...(eligibleByConfiguration.get(signature) ?? []), bundle])
+    }
+    return new Set([...eligibleByConfiguration.values()].map((group) =>
+      [...group].sort((a, b) => Number(a.bundlePrice) - Number(b.bundlePrice) || a.id - b.id)[0].id,
+    ))
+  }, [data])
+  const customerVisibilityReason = (bundle: Bundle) => {
+    if (bundle.status === 'DRAFT') return 'Bản nháp'
+    if (bundle.status === 'PAUSED') return 'Đang tạm dừng'
+    if (bundle.scheduleConfigured) {
+      if (!bundle.schedulePublished) return 'Lịch chưa công bố'
+      if (!bundle.availableNow) return 'Ngoài khung lịch hiện tại'
+    } else if (!bundle.availableNow) {
+      if (bundle.startsAt && dayjs(bundle.startsAt).isAfter(dayjs())) return 'Chưa đến lịch bán'
+      if (bundle.endsAt && !dayjs(bundle.endsAt).isAfter(dayjs())) return 'Lịch bán đã kết thúc'
+      return 'Chưa đến lịch bán'
+    }
+    if (bundle.items.length < 2 || bundle.items.length > MAX_BUNDLE_COMPONENTS) return 'Cần từ 2 đến 5 món'
+    if (bundle.items.some((item) => item.optional || item.choiceGroup?.trim())) return 'Có thành phần không hỗ trợ'
+    if (new Set(bundle.items.map((item) => item.coffee.id)).size !== bundle.items.length) return 'Trùng cà phê trong combo'
+    if (bundle.items.some((item) => item.coffee.categoryType !== 'DRINK')) return 'Thành phần không phải đồ uống'
+    if (bundle.items.some((item) => !isSellable(item.coffee))) return 'Có món đang ẩn hoặc hết hàng'
+    if (Number(bundle.bundlePrice) <= 0 || Number(bundle.bundlePrice) > Number(bundle.standalonePrice)) return 'Giá combo cần được kiểm tra'
+    if (duplicateBundleIds.has(bundle.id) && !customerVisibleBundleIds.has(bundle.id)) return 'Trùng cấu hình; khách thấy combo giá thấp hơn'
+    return customerVisibleBundleIds.has(bundle.id) ? 'Đang hiển thị với khách' : 'Chưa đủ điều kiện hiển thị'
+  }
   const [form] = Form.useForm<BundleForm>()
   const watchedItems = Form.useWatch('items', form) ?? []
   const watchedBundlePrice = Form.useWatch('bundlePrice', form) ?? 0
-  const [analyticsId, setAnalyticsId] = useState<number | null>(null)
-  const report = useQuery({
-    queryKey: ['combo-actual-analytics', analyticsId],
-    queryFn: () => merchandisingApi.bundleAnalytics(analyticsId!),
-    enabled: analyticsId !== null,
-  })
   const [editing, setEditing] = useState<Bundle | null>(null)
   const [dialog, setDialog] = useState(false)
   const [saving, setSaving] = useState(false)
   const [priceNeedsReentry, setPriceNeedsReentry] = useState(false)
+  const [bundleSearch, setBundleSearch] = useState('')
+  const [bundleStatus, setBundleStatus] = useState('ALL')
 
   const standalonePrice = watchedItems.reduce((total, item) => {
     const coffee = coffeeById.get(Number(item.coffeeId))
@@ -110,12 +146,9 @@ export function ProductBundlesPage() {
       description: bundle.description ?? '',
       image: bundle.imageUrl ? { id: bundle.imageId ?? undefined, url: bundle.imageUrl } : undefined,
       bundlePrice: bundle.bundlePrice,
-      startsAt: bundle.startsAt ? dayjs(bundle.startsAt) : undefined,
-      endsAt: bundle.endsAt ? dayjs(bundle.endsAt) : undefined,
       items,
     } : {
-      name: '', description: '', image: undefined, bundlePrice: undefined,
-      startsAt: undefined, endsAt: undefined, items,
+      name: '', description: '', image: undefined, bundlePrice: undefined, items,
     })
     setDialog(true)
   }
@@ -160,19 +193,12 @@ export function ProductBundlesPage() {
         }])
         return
       }
-      if (value.startsAt && value.endsAt && !value.endsAt.isAfter(value.startsAt)) {
-        form.setFields([{ name: 'endsAt', errors: ['Ngày kết thúc phải sau ngày bắt đầu'] }])
-        return
-      }
-
       const body: BundlePayload = {
         name: (value.name ?? '').trim(),
         description: value.description?.trim() || undefined,
         imageId: value.image?.id,
         imageUrl: value.image?.id ? undefined : value.image?.url?.trim() || undefined,
         bundlePrice: Number(value.bundlePrice),
-        startsAt: value.startsAt?.format('YYYY-MM-DDTHH:mm:ss') ?? null,
-        endsAt: value.endsAt?.format('YYYY-MM-DDTHH:mm:ss') ?? null,
         status: editing?.status ?? 'DRAFT',
         items: items.map((item, index): BundleItemPayload => ({
           coffeeId: Number(item.coffeeId),
@@ -217,12 +243,21 @@ export function ProductBundlesPage() {
         <Typography.Title level={3} style={{ margin: 0 }}>Combo sản phẩm</Typography.Title>
         <Typography.Text type="secondary">Kết hợp từ 2 đến {MAX_BUNDLE_COMPONENTS} loại cà phê có công thức, thiết lập số lượng và giá combo</Typography.Text>
       </div>
-      <Button type="primary" onClick={() => open()}>+ Tạo combo</Button>
+      <Space><Button onClick={() => navigate('/admin/merchandising-schedule')}>Lịch trưng bày</Button><Button type="primary" onClick={() => open()}>+ Tạo combo</Button></Space>
     </Space>
 
     {isError && <Card><Button onClick={() => void refetch()}>Không tải được combo — Thử lại</Button></Card>}
 
     <Card>
+      <Space wrap style={{ display: 'flex', marginBottom: 16 }}>
+        <Input.Search allowClear value={bundleSearch} onChange={e => setBundleSearch(e.target.value)} placeholder="Tìm tên combo hoặc cà phê thành phần" style={{ width: 340 }} />
+        <Select value={bundleStatus} onChange={setBundleStatus} style={{ width: 180 }} options={[
+          { value: 'ALL', label: 'Tất cả trạng thái' },
+          { value: 'DRAFT', label: 'Bản nháp' },
+          { value: 'ACTIVE', label: 'Đang bán' },
+          { value: 'PAUSED', label: 'Tạm dừng' },
+        ]} />
+      </Space>
       {duplicateBundleIds.size > 0 && <Alert
         type="warning"
         showIcon
@@ -230,7 +265,19 @@ export function ProductBundlesPage() {
         description="Các combo cũ bị trùng sẽ chỉ hiển thị một combo có giá thấp nhất cho khách. Hãy tạm dừng, xóa hoặc sửa cấu hình các combo được đánh dấu."
         style={{ marginBottom: 16 }}
       />}
-      <Table rowKey="id" loading={isLoading} dataSource={data} scroll={{ x: 1280 }} pagination={{ pageSize: 10 }} columns={[
+      <Alert
+        type="info"
+        showIcon
+        message={`${customerVisibleBundleIds.size} / ${data.length} combo đang hiển thị với khách`}
+        description="Khách chỉ thấy combo đang bán, đúng lịch."
+        style={{ marginBottom: 16 }}
+      />
+      <Table rowKey="id" loading={isLoading} dataSource={data.filter(bundle => {
+        const query = bundleSearch.trim().toLocaleLowerCase()
+        const matchesSearch = !query || bundle.name.toLocaleLowerCase().includes(query)
+          || bundle.items.some(item => item.coffee.name.toLocaleLowerCase().includes(query))
+        return matchesSearch && (bundleStatus === 'ALL' || bundle.status === bundleStatus)
+      })} scroll={{ x: 1280 }} pagination={{ pageSize: 10 }} columns={[
         {
           title: 'Combo', dataIndex: 'name', render: (name: string, bundle: Bundle) => <Space>
             <Avatar shape="square" size={48} src={imageSrc(bundle.imageUrl)}>🎁</Avatar>
@@ -254,15 +301,27 @@ export function ProductBundlesPage() {
         },
         {
           title: 'Lịch bán', render: (_: unknown, bundle: Bundle) => <Typography.Text type="secondary">
-            {bundle.startsAt ? dayjs(bundle.startsAt).format('DD/MM/YYYY HH:mm') : 'Từ bây giờ'}
-            {' – '}{bundle.endsAt ? dayjs(bundle.endsAt).format('DD/MM/YYYY HH:mm') : 'Không giới hạn'}
+            {bundle.scheduleConfigured
+              ? bundle.schedulePublished ? 'Theo lịch đã công bố' : 'Có lịch nháp · chưa áp dụng'
+              : bundle.startsAt || bundle.endsAt
+                ? `${bundle.startsAt ? dayjs(bundle.startsAt).format('DD/MM/YYYY HH:mm') : 'Từ bây giờ'} – ${bundle.endsAt ? dayjs(bundle.endsAt).format('DD/MM/YYYY HH:mm') : 'Không giới hạn'}`
+                : 'Bán ngay sau khi kích hoạt'}
           </Typography.Text>,
         },
-        { title: 'Trạng thái', dataIndex: 'status', render: (status: string) => <Tag color={status === 'ACTIVE' ? 'green' : status === 'PAUSED' ? 'orange' : 'default'}>{status}</Tag> },
+        {
+          title: 'Trạng thái', render: (_: unknown, bundle: Bundle) => <Space direction="vertical" size={4}>
+            <Tag color={bundle.status === 'ACTIVE' ? 'green' : bundle.status === 'PAUSED' ? 'orange' : 'default'}>
+              {bundle.status === 'ACTIVE' ? 'ĐANG BÁN' : bundle.status === 'PAUSED' ? 'TẠM DỪNG' : 'BẢN NHÁP'}
+            </Tag>
+            <Tag color={customerVisibleBundleIds.has(bundle.id) ? 'success' : 'default'}>
+              {customerVisibilityReason(bundle)}
+            </Tag>
+          </Space>,
+        },
         {
           title: 'Thao tác', width: 330, render: (_: unknown, bundle: Bundle) => <Space wrap>
-            <Button size="small" onClick={() => setAnalyticsId(bundle.id)}>Doanh số</Button>
-            <Button size="small" onClick={() => open(bundle)} disabled={bundle.status === 'ACTIVE'}>Sửa combo</Button>
+            <Button size="small" onClick={() => navigate('/admin/merchandising-analytics')}>Báo cáo</Button>
+            <Button size="small" title={bundle.status === 'ACTIVE' ? 'Tạm dừng combo trước khi sửa' : undefined} onClick={() => open(bundle)} disabled={bundle.status === 'ACTIVE'}>Sửa combo</Button>
             {bundle.status !== 'ACTIVE'
               ? <Button size="small" type="primary" loading={pending.isPending} onClick={() => run(() => merchandisingApi.activateBundle(bundle.id))}>Kích hoạt</Button>
               : <Button size="small" loading={pending.isPending} onClick={() => run(() => merchandisingApi.pauseBundle(bundle.id))}>Tạm dừng</Button>}
@@ -273,25 +332,6 @@ export function ProductBundlesPage() {
         },
       ]} />
     </Card>
-
-    <Modal title="Doanh số combo trong các đơn hoàn tất" open={analyticsId !== null} onCancel={() => setAnalyticsId(null)} footer={null} width={760}>
-      {report.isLoading ? <Typography.Text>Đang tải…</Typography.Text>
-        : report.isError ? <Alert type="error" showIcon message="Không tải được báo cáo doanh số combo" />
-          : report.data && <Space direction="vertical" style={{ width: '100%' }}>
-            <Typography.Text strong>{report.data.bundleName}</Typography.Text>
-            <Typography.Text>Số combo đã bán: <b>{report.data.estimatedSoldQuantity}</b></Typography.Text>
-            <Typography.Text>Doanh thu combo: <b>{money(report.data.estimatedRevenue)}</b></Typography.Text>
-            <Typography.Text>Giá lẻ trước: <Typography.Text delete>{money(report.data.standalonePrice)}</Typography.Text> · Giá combo sau: <b>{money(report.data.bundlePrice)}</b></Typography.Text>
-            <Typography.Text>Ưu đãi giá combo ước tính: <b>{money(report.data.estimatedSavingGiven)}</b></Typography.Text>
-            <Table size="small" rowKey="coffeeId" pagination={false} dataSource={report.data.components} columns={[
-              { title: 'Cà phê', dataIndex: 'coffeeName' },
-              { title: 'Loại', render: (_: unknown, item: { optional: boolean; choiceGroup?: string | null }) => item.optional || item.choiceGroup ? 'Combo cũ cần cập nhật' : 'Đã gồm trong combo' },
-              { title: 'SL theo combo', dataIndex: 'requiredQuantity' },
-              { title: 'SL đã bán', dataIndex: 'soldQuantity' },
-              { title: 'Doanh thu phân bổ', dataIndex: 'revenue', render: (value: number) => money(value) },
-            ]} />
-          </Space>}
-    </Modal>
 
     <Modal className="bundle-editor-modal" title={editing ? 'Sửa combo' : 'Tạo combo'} open={dialog} onCancel={() => setDialog(false)} onOk={() => void submit()} confirmLoading={saving} okText={editing ? 'Lưu combo' : 'Lưu nháp'} destroyOnClose width={820}>
       <Form
@@ -388,11 +428,8 @@ export function ProductBundlesPage() {
           <InputNumber min={1} precision={0} style={{ width: '100%' }} placeholder="Nhập giá khách sẽ trả" />
         </Form.Item>
 
-        <Row gutter={16}>
-          <Col span={12}><Form.Item name="startsAt" label="Bắt đầu bán"><DatePicker showTime style={{ width: '100%' }} format="DD/MM/YYYY HH:mm" /></Form.Item></Col>
-          <Col span={12}><Form.Item name="endsAt" label="Kết thúc bán"><DatePicker showTime style={{ width: '100%' }} format="DD/MM/YYYY HH:mm" /></Form.Item></Col>
-        </Row>
-        <Typography.Text type="secondary">Giá combo phải nhỏ hơn hoặc bằng tổng giá bán lẻ của tất cả thành phần. Thời gian kết thúc phải sau thời gian bắt đầu.</Typography.Text>
+        <Alert type="info" showIcon message="Lịch bán được quản lý chung tại Lịch trưng bày" description="Sau khi lưu combo, mở Lịch trưng bày để đặt khung giờ/ngày áp dụng. Combo không có lịch riêng trong biểu mẫu này." />
+        <Typography.Text type="secondary">Giá combo phải nhỏ hơn hoặc bằng tổng giá bán lẻ của tất cả thành phần.</Typography.Text>
       </Form>
     </Modal>
   </div>

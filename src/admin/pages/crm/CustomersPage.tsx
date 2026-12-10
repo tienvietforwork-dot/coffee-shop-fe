@@ -265,6 +265,7 @@ function Customer360Drawer({ id, onClose }: { id: number | null; onClose: () => 
   const [addressEdit, setAddressEdit] = useState<Partial<CustomerAddress> | null>(null)
   const [addressForm] = Form.useForm()
   const history = useQuery({ queryKey: ['crm-customer-history', id], queryFn: () => crmApi.customerHistory(id!), enabled: !!id, retry: false })
+  const auditLog = useQuery({ queryKey: ['crm-customer-audit-log', id], queryFn: () => crmApi.customerAuditLog(id!), enabled: !!id, retry: false })
   const [firstPeriod, setFirstPeriod] = useState<[Dayjs, Dayjs]>([dayjs().subtract(2, 'month').startOf('month'), dayjs().subtract(1, 'month').endOf('month')])
   const [secondPeriod, setSecondPeriod] = useState<[Dayjs, Dayjs]>([dayjs().startOf('month'), dayjs()])
   const comparison = useQuery({
@@ -307,6 +308,7 @@ function Customer360Drawer({ id, onClose }: { id: number | null; onClose: () => 
             <Descriptions size="small" column={2} style={{ marginTop: 12 }}>
               <Descriptions.Item label="Cà phê yêu thích">{data.stats.favoriteCoffee ?? '—'}</Descriptions.Item>
               <Descriptions.Item label="Mua gần nhất">{dateTime(data.stats.lastOrderAt)}</Descriptions.Item>
+              <Descriptions.Item label="Email">{data.customer.email || '—'}</Descriptions.Item>
               <Descriptions.Item label="Điểm tích lũy">{data.customer.loyaltyPoints}</Descriptions.Item>
               <Descriptions.Item label="Ngày sinh">{data.customer.dateOfBirth ? date(data.customer.dateOfBirth) : '—'}</Descriptions.Item>
               <Descriptions.Item label="Giới tính">{{ MALE: 'Nam', FEMALE: 'Nữ', OTHER: 'Khác' }[data.customer.gender ?? ''] ?? '—'}</Descriptions.Item>
@@ -361,6 +363,13 @@ function Customer360Drawer({ id, onClose }: { id: number | null; onClose: () => 
                   </Descriptions.Item>)}</Descriptions> : 'Không có trường nào thay đổi'}
                 </Card> }
               })} /> },
+              { key: 'l', label: 'Nhật ký truy cập', children: <Table size="small" rowKey="id" loading={auditLog.isLoading} pagination={{ pageSize: 8 }} dataSource={auditLog.data ?? []} columns={[
+                { title: 'Thời điểm', dataIndex: 'createdAt', render: dateTime },
+                { title: 'Người thực hiện', dataIndex: 'actor' },
+                { title: 'Hoạt động', dataIndex: 'action' },
+                { title: 'Nguồn', dataIndex: 'source' },
+                { title: 'Chi tiết', dataIndex: 'details', render: (value: unknown) => <Typography.Text type="secondary">{typeof value === 'string' ? value : JSON.stringify(value ?? {})}</Typography.Text> },
+              ]} /> },
             ]} />
           </>
         )}

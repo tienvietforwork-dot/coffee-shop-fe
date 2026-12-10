@@ -33,3 +33,6 @@ dist-ssr/
 .DS_Store
 Thumbs.db
 .vs/
+
+# Generated documents / scratch output
+outputs/

@@ -1,7 +1,7 @@
 import apiClient from './client'
 // Customer-facing product suggestions; the legacy API/storage names remain for compatibility.
 export type UpsellType='PREMIUM_VERSION'
-export interface UpsellRule {id:number; name:string; anchorCoffeeId:number;anchorName:string;upgradeCoffeeId:number;upgradeName:string;upgradePrice:number;basePrice:number;upgradeType:UpsellType;priority:number;minCartAmount:number;startsAt?:string|null;endsAt?:string|null;status:string;compatible?:boolean;experienceNote?:string|null;impressions:number;accepts:number;imageUrl?:string;description?:string}
+export interface UpsellRule {id:number; name:string; anchorCoffeeId:number;anchorName:string;upgradeCoffeeId:number;upgradeName:string;upgradePrice:number;basePrice:number;upgradeType:UpsellType;priority:number;minCartAmount:number;startsAt?:string|null;endsAt?:string|null;status:string;compatible?:boolean;visibleNow?:boolean;experienceNote?:string|null;impressions:number;accepts:number;imageUrl?:string;description?:string}
 export type UpsellPayload={name:string;anchorCoffeeId:number;upgradeCoffeeId:number;upgradeType:UpsellType;priority:number;minCartAmount:number;startsAt:string|null;endsAt:string|null}
 export interface UpsellVariantLink {id:number;baseCoffeeId:number;baseName:string;variantCoffeeId:number;variantName:string;upgradeType:UpsellType;enabled:boolean;experienceNote?:string|null;basePrice:number;variantPrice:number}
 export type UpsellVariantInput={baseCoffeeId:number;variantCoffeeId:number;upgradeType:UpsellType}
