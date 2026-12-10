@@ -168,13 +168,60 @@ export interface Recipe {
   updatedBy?: string
 }
 
-/** a material is just a name + unit; how much of it goes in a cup lives on the coffee's recipe */
+/** đơn vị tính dùng chung; materialCount = số nguyên liệu đang dùng (đang dùng thì không xóa được) */
+export interface Unit { id: number; name: string; materialCount: number }
+/** quy cách đóng gói: 1 gói = size đơn vị tính của nguyên liệu */
+export interface MaterialPackage { id: number; name: string; size: number }
+export type ExpiryStatus = 'EXPIRED' | 'EXPIRING' | 'OK' | 'NO_EXPIRY'
+/** lô nguyên liệu = 1 dòng nhập kho: quy cách × số gói, một hạn sử dụng chung */
+export interface MaterialBatch {
+  id: number
+  code: string
+  receiptCode?: string | null
+  materialId: number
+  materialName: string
+  unit: string
+  packageName?: string | null
+  packageSize?: number | null
+  packageCount?: number | null
+  /** nhập vào / còn lại, theo đơn vị tính */
+  quantity: number
+  remaining: number
+  expiryDate?: string | null
+  receivedDate: string
+  note?: string | null
+  /** số ngày đến hạn (âm = quá hạn) */
+  daysLeft?: number | null
+  expiryStatus: ExpiryStatus
+  warningDays: number
+  /** lô đang tiêu hao của nguyên liệu */
+  consuming: boolean
+}
+export interface MaterialBatchMovement {
+  id: number
+  kind: 'CONSUME' | 'RESTORE' | 'DISPOSE'
+  quantity: number
+  orderId?: number | null
+  note?: string | null
+  createdBy: string
+  createdAt: string
+}
+
+/** nguyên liệu: tên, đơn vị tính, quy cách, các lô còn hàng; định lượng mỗi ly nằm ở công thức của món */
 export interface Material {
   id: number
   name: string
   unit: string
-  /** số lượng hiện có */
+  /** số lượng hiện có = tổng còn lại các lô */
   quantity: number
+  /** lô còn hạn ≤ số ngày này thì cảnh báo */
+  expiryWarningDays: number
+  consumingBatchId?: number | null
+  packages: MaterialPackage[]
+  /** các lô còn hàng, hạn gần nhất trước */
+  batches: MaterialBatch[]
+  expiringBatches: number
+  expiredBatches: number
   /** số ly pha được ít nhất trong các món dùng nguyên liệu này */
   cupsLeft?: number | null
   /** coffees whose active recipe uses this material (quantity per cup) */
@@ -468,7 +515,7 @@ export interface Dashboard {
   delivery: { waiting: number; delivering: number; deliveredToday: number }
   cashShift?: CashShift | null
   staffing: { scheduled: number; working: number; late: number; absent: number; workingNames: string[] }
-  alerts: { soldOutCoffees: string[]; openIncidents: number; refundPending: number; failedNotifications: number; failedInvoices: number }
+  alerts: { soldOutCoffees: string[]; openIncidents: number; refundPending: number; failedNotifications: number; failedInvoices: number; expiringBatches: number; expiredBatches: number }
   topCoffeesToday: DashboardTopCoffee[]
   generatedAt: string
 }

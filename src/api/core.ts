@@ -1,7 +1,7 @@
 import apiClient from './client'
 import type {
   Category, Coffee, CoffeeStatus, CustomerLookup, Dashboard, DeliveryAddress, DiningTable, Incident,
-  IncidentSeverity, IncidentType, IncidentVoucherOption, Material,
+  IncidentSeverity, IncidentType, IncidentVoucherOption, Material, MaterialBatch, MaterialBatchMovement, MaterialPackage, Unit,
   Order, OrderChannel, OrderStatus, OrderStatusChange, OrderType, Payment, PaymentMethod, PriceQuote, Recipe, Shipment, ShipmentStatus,
   Staff, TableBoard, TableStatus, User, WorkStatus,
   CashShift, WorkShift, ShiftAssignment, Timesheet, AuditLog, PaymentTransaction, DeliverySettings, DeliveryArea, ShipmentEvent, ShipperStat, RoutePlan, ScheduleRow, Subscription, SubscriptionPayload, SubscriptionStatus,
@@ -34,7 +34,14 @@ export interface RecipePayload {
   steps: string[]
 }
 export interface MaterialPayload {
-  name: string; unit: string; quantity?: number
+  name: string; unit: string; expiryWarningDays?: number
+}
+export interface MaterialPackagePayload { name: string; size: number }
+/** nhập kho: mỗi dòng thành 1 lô */
+export interface MaterialReceiptPayload {
+  receivedDate?: string
+  note?: string
+  lines: { materialId: number; packageId: number; packageCount: number; expiryDate: string; note?: string }[]
 }
 export interface StaffPayload {
   fullName: string; position?: string; phone: string; email?: string; hireDate?: string
@@ -91,6 +98,18 @@ export const coreApi = {
   createMaterial: (b: MaterialPayload) => post<Material>('/materials', b),
   updateMaterial: (id: number, b: MaterialPayload) => put<Material>(`/materials/${id}`, b),
   deleteMaterial: (id: number) => del(`/materials/${id}`),
+  units: () => get<Unit[]>('/units'),
+  createUnit: (name: string) => post<Unit>('/units', { name }),
+  updateUnit: (id: number, name: string) => put<Unit>(`/units/${id}`, { name }),
+  deleteUnit: (id: number) => del(`/units/${id}`),
+  addMaterialPackage: (materialId: number, b: MaterialPackagePayload) => post<MaterialPackage>(`/materials/${materialId}/packages`, b),
+  updateMaterialPackage: (id: number, b: MaterialPackagePayload) => put<MaterialPackage>(`/materials/packages/${id}`, b),
+  deleteMaterialPackage: (id: number) => del(`/materials/packages/${id}`),
+  receiveMaterials: (b: MaterialReceiptPayload) => post<MaterialBatch[]>('/material-receipts', b),
+  setConsumingBatch: (materialId: number, batchId: number) => put<MaterialBatch>(`/materials/${materialId}/consuming-batch`, { batchId }),
+  disposeBatch: (id: number, b: { quantity?: number; reason: string }) => post<MaterialBatch>(`/material-batches/${id}/dispose`, b),
+  expiringBatches: () => get<MaterialBatch[]>('/material-batches/expiring'),
+  batchMovements: (id: number) => get<MaterialBatchMovement[]>(`/material-batches/${id}/movements`),
 
   /** null when no shift is open */
   currentShift: () => apiClient.get<CashShift | ''>('/cash-shifts/current').then((r) => r.data || null),
