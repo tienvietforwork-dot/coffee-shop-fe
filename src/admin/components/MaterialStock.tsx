@@ -90,7 +90,7 @@ function DisposeModal({ batch, onClose }: { batch: MaterialBatch | null; onClose
   )
 }
 
-const MOVE_KIND = { CONSUME: { text: 'Tiêu hao', color: 'blue' }, RESTORE: { text: 'Trả lại (đơn hủy)', color: 'green' }, DISPOSE: { text: 'Xuất hủy', color: 'red' } }
+const MOVE_KIND = { CONSUME: { text: 'Tiêu hao', color: 'blue' }, RESTORE: { text: 'Trả lại (đơn hủy)', color: 'green' }, DISPOSE: { text: 'Xuất hủy', color: 'red' }, WASTE: { text: 'Hao hụt (sự cố)', color: 'orange' } }
 
 function MovementsModal({ batch, onClose }: { batch: MaterialBatch | null; onClose: () => void }) {
   const { data = [], isLoading } = useQuery({

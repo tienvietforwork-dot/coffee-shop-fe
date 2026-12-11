@@ -1,6 +1,6 @@
 import apiClient from './client'
 import type {
-  Category, Coffee, CoffeeStatus, CustomerLookup, Dashboard, DeliveryAddress, DiningTable, Incident,
+  Category, Coffee, CoffeeStatus, CustomerLookup, Dashboard, DeliveryAddress, DiningTable, Incident, IncidentAction, TableArea, TableFloor,
   IncidentSeverity, IncidentType, IncidentVoucherOption, Material, MaterialBatch, MaterialBatchMovement, MaterialPackage, Unit,
   Order, OrderChannel, OrderStatus, OrderStatusChange, OrderType, Payment, PaymentMethod, PriceQuote, Recipe, Shipment, ShipmentStatus,
   Staff, TableBoard, TableStatus, User, WorkStatus,
@@ -47,7 +47,9 @@ export interface StaffPayload {
   fullName: string; position?: string; phone: string; email?: string; hireDate?: string
   workStatus?: WorkStatus
 }
-export interface TablePayload { tableNo: string; floor?: string; area?: string; capacity?: number; status?: TableStatus }
+export interface TablePayload { tableNo: string; floorId?: number | null; areaId?: number | null; capacity?: number; status?: TableStatus }
+export interface TableFloorPayload { name: string; sortOrder?: number }
+export interface TableAreaPayload { floorId: number; name: string; sortOrder?: number }
 export interface UserPayload {
   username: string; password?: string; fullName?: string; email?: string; phone?: string; active?: boolean
   roles: User['roles']; staffId?: number; customerId?: number
@@ -156,6 +158,13 @@ export const coreApi = {
   updateTable: (id: number, b: TablePayload) => put<DiningTable>(`/tables/${id}`, b),
   regenerateQr: (id: number) => post<DiningTable>(`/tables/${id}/regenerate-qr`),
   deleteTable: (id: number) => del(`/tables/${id}`),
+  tableFloors: () => get<TableFloor[]>('/table-floors'),
+  createFloor: (b: TableFloorPayload) => post<TableFloor>('/table-floors', b),
+  updateFloor: (id: number, b: TableFloorPayload) => put<TableFloor>(`/table-floors/${id}`, b),
+  deleteFloor: (id: number) => del(`/table-floors/${id}`),
+  createArea: (b: TableAreaPayload) => post<TableArea>('/table-areas', b),
+  updateArea: (id: number, b: TableAreaPayload) => put<TableArea>(`/table-areas/${id}`, b),
+  deleteArea: (id: number) => del(`/table-areas/${id}`),
   tableBoard: () => get<TableBoard[]>('/tables/board'),
   tableOrders: (id: number) => get<Order[]>(`/tables/${id}/orders`),
   checkoutTable: (id: number, paymentMethod: PaymentMethod) => post<Order[]>(`/tables/${id}/checkout`, { paymentMethod }),
@@ -176,6 +185,8 @@ export const coreApi = {
   confirm: (id: number) => post<Order>(`/orders/${id}/confirm`),
   reject: (id: number, reason: string) => post<Order>(`/orders/${id}/reject`, { reason }),
   cancel: (id: number, reason: string) => post<Order>(`/orders/${id}/cancel`, { reason }),
+  /** khách bùng: đồ đã pha mà khách không nhận / không trả tiền */
+  noShow: (id: number, reason: string) => post<Order>(`/orders/${id}/no-show`, { reason }),
   prepare: (id: number) => post<Order>(`/orders/${id}/prepare`),
   ready: (id: number) => post<Order>(`/orders/${id}/ready`),
   dispatch: (id: number, shipperId?: number) => post<Order>(`/orders/${id}/dispatch`, shipperId ? { shipperId } : undefined),
@@ -191,7 +202,10 @@ export const coreApi = {
     post<Incident>(`/orders/${orderId}/incidents`, b),
   incidents: () => get<Incident[]>('/incidents'),
   incidentVoucherOptions: () => get<IncidentVoucherOption[]>('/incidents/voucher-options'),
-  resolveIncident: (id: number, b: { resolution: string; voucherId?: number; voucherCount?: number }) =>
+  resolveIncident: (id: number, b: {
+    resolution: string; voucherId?: number; voucherCount?: number
+    action?: IncidentAction; remakeItems?: { orderItemId: number; quantity: number }[]; refundAmount?: number
+  }) =>
     post<Incident>(`/incidents/${id}/resolve`, b),
 
   shipments: () => get<Shipment[]>('/shipments'),

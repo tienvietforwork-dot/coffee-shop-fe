@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { Alert, Button, Checkbox, DatePicker, Form, Input, InputNumber, Modal, Select, Space, Table, Tabs, Tag } from 'antd'
+import { Alert, Button, Checkbox, DatePicker, Form, Input, InputNumber, Modal, Radio, Select, Space, Table, Tabs, Tag } from 'antd'
 import { SearchOutlined } from '@ant-design/icons'
 import dayjs, { type Dayjs } from 'dayjs'
 import { coreApi } from '@/api/core'
 import { errorMessage } from '@/api/client'
-import type { Incident, Order, OrderStatus } from '@/api/types'
+import type { Incident, IncidentAction, Order, OrderStatus } from '@/api/types'
 import {
   INCIDENT_SEVERITY, INCIDENT_STATUS, INCIDENT_TYPE, ORDER_CHANNEL, ORDER_STATUS, ORDER_TYPE, dateTime, money, options,
 } from '@/lib/format'
@@ -28,7 +28,7 @@ export function IncidentsPage() {
   const [orderId, setOrderId] = useState<number | null>(null)
   return (
     <>
-      <PageHeader title="Sự cố đơn hàng" subtitle="Chọn hóa đơn để ghi nhận sự cố · xử lý và đền bù voucher cần quyền Xử lý sự cố" />
+      <PageHeader title="Sự cố đơn hàng" subtitle="Chọn hóa đơn để ghi nhận sự cố · xử lý (làm lại món, hoàn tiền, khách bùng) và đền bù voucher cần quyền Xử lý sự cố" />
       <Tabs activeKey={tab} onChange={(k) => setParams(k === 'report' ? { tab: 'report' } : {}, { replace: true })}
         items={[
           { key: 'list', label: 'Danh sách sự cố', children: <IncidentList onOpenOrder={setOrderId} /> },
@@ -52,7 +52,18 @@ function IncidentList({ onOpenOrder }: { onOpenOrder: (id: number) => void }) {
   const picked = voucherOptions.data?.find((o) => o.id === voucherId)
   const resolve = useAction((v: { id: number } & Parameters<typeof coreApi.resolveIncident>[1]) => coreApi.resolveIncident(v.id, v),
     [['incidents'], ['incident-voucher-options']], compensateOnly ? 'Đã phát voucher đền bù' : 'Đã xử lý sự cố')
-  const open = (i: Incident, withCompensation: boolean) => { setCompensate(withCompensation); setVoucherId(undefined); setResolving(i) }
+  const [action, setAction] = useState<IncidentAction>('NONE')
+  // đơn của sự cố: chọn món làm lại, biết số tiền còn hoàn được, đồ đã pha chưa
+  const orderQ = useQuery({ queryKey: ['order', resolving?.orderId], queryFn: () => coreApi.order(resolving!.orderId), enabled: !!resolving && !compensateOnly })
+  const order = orderQ.data
+  const made = !!order && ['PREPARING', 'READY', 'DELIVERING', 'COMPLETED'].includes(order.status)
+  const refundable = (order?.payments ?? []).filter((p) => p.status === 'PAID').reduce((n, p) => n + p.amount - p.refundAmount, 0)
+  const canNoShow = !!order && (['PREPARING', 'READY', 'DELIVERING'].includes(order.status) || (order.status === 'COMPLETED' && !order.paid))
+  const open = (i: Incident, withCompensation: boolean) => {
+    setCompensate(withCompensation); setVoucherId(undefined)
+    setAction(i.type === 'SPILLED' || i.type === 'WRONG_ITEM' || i.type === 'MISSING_ITEM' ? 'REMAKE' : 'NONE')
+    setResolving(i)
+  }
 
   return (
     <>
@@ -70,7 +81,15 @@ function IncidentList({ onOpenOrder }: { onOpenOrder: (id: number) => void }) {
           { title: 'Mức độ', render: (_, i) => i.severity && <StatusTag label={INCIDENT_SEVERITY[i.severity]} /> },
           { title: 'Lý do', dataIndex: 'reason', ellipsis: true },
           { title: 'Ghi nhận', render: (_, i) => <>{dateTime(i.reportedAt)}<div className="a-muted small">bởi {i.reportedBy}</div></> },
-          { title: 'Xử lý', render: (_, i) => i.status === 'RESOLVED' ? <>{i.resolution}<div className="a-muted small">{i.handledByName ?? ''} · {dateTime(i.resolvedAt)}</div></> : '—' },
+          {
+            title: 'Xử lý', render: (_, i) => i.status === 'RESOLVED' ? <>
+              {i.resolution}
+              {i.action === 'REMAKE' && <div><Tag color="orange">Làm lại: {i.remakeNote}</Tag></div>}
+              {i.action === 'REFUND' && i.refundAmount != null && <div><Tag color="blue">Hoàn {money(i.refundAmount)}</Tag></div>}
+              {i.action === 'NO_SHOW' && <div><Tag color="volcano">Khách bùng</Tag></div>}
+              <div className="a-muted small">{i.handledByName ?? ''} · {dateTime(i.resolvedAt)}</div>
+            </> : '—',
+          },
           { title: 'Đền bù', render: (_, i) => i.vouchers.map((v) => <Tag key={v.code}>{v.code}</Tag>) },
           { title: 'Trạng thái', render: (_, i) => <StatusTag label={INCIDENT_STATUS[i.status]} /> },
           {
@@ -89,6 +108,14 @@ function IncidentList({ onOpenOrder }: { onOpenOrder: (id: number) => void }) {
           onFinish={(v) => resolve.mutate({
             id: resolving!.id, resolution: compensateOnly ? resolving!.resolution ?? '' : v.resolution,
             ...(withVoucher ? { voucherId: v.voucherId, voucherCount: v.voucherCount } : {}),
+            ...(compensateOnly ? {} : {
+              action,
+              remakeItems: action === 'REMAKE'
+                ? Object.entries((v.remake ?? {}) as Record<string, number | null>).filter(([, q]) => q && q > 0)
+                  .map(([id, q]) => ({ orderItemId: Number(id), quantity: q as number }))
+                : undefined,
+              refundAmount: action === 'REFUND' ? v.refundAmount : undefined,
+            }),
           }, { onSuccess: () => setResolving(null) })}>
           {compensateOnly
             ? <p><span className="a-muted">Phương án đã xử lý:</span> {resolving?.resolution}</p>
@@ -96,6 +123,35 @@ function IncidentList({ onOpenOrder }: { onOpenOrder: (id: number) => void }) {
               <Form.Item name="resolution" label="Phương án xử lý" rules={[{ required: true, message: 'Nhập phương án xử lý' }]}>
                 <Input.TextArea rows={3} placeholder="Làm lại món, xin lỗi khách…" />
               </Form.Item>
+              <Form.Item label="Hành động" style={{ marginBottom: 8 }}>
+                <Radio.Group value={action} onChange={(e) => setAction(e.target.value)}
+                  options={[
+                    { value: 'NONE', label: 'Chỉ ghi nhận' },
+                    { value: 'REMAKE', label: 'Làm lại món', disabled: !made },
+                    { value: 'REFUND', label: 'Hoàn tiền một phần', disabled: refundable <= 0 },
+                    { value: 'NO_SHOW', label: 'Khách bùng', disabled: !canNoShow },
+                  ]} />
+              </Form.Item>
+              {orderQ.isLoading && <p className="a-muted">Đang tải đơn…</p>}
+              {action === 'REMAKE' && order && <>
+                <p className="a-muted small">Ly làm lại trừ thêm nguyên liệu theo công thức (lô đang tiêu hao trước), ghi "Hao hụt (sự cố)" — không tính doanh thu.</p>
+                {order.items.map((it) => (
+                  <Form.Item key={it.id} name={['remake', String(it.id)]} label={`${it.coffeeName} (đơn có ${it.quantity} ly)`}
+                    initialValue={order.items.length === 1 ? 1 : undefined} style={{ marginBottom: 8 }}>
+                    <InputNumber min={0} max={it.quantity} placeholder="Số ly làm lại" style={{ width: '100%' }} />
+                  </Form.Item>
+                ))}
+              </>}
+              {action === 'REFUND' && (
+                <Form.Item name="refundAmount" label={`Số tiền hoàn (còn hoàn được ${money(refundable)})`} extra="Trừ vào doanh thu; trả online thì hoàn qua VNPAY, tiền mặt ghi vào ca thu ngân."
+                  rules={[{ required: true, message: 'Nhập số tiền hoàn' }]}>
+                  <InputNumber min={1000} max={refundable} step={1000} style={{ width: '100%' }} />
+                </Form.Item>
+              )}
+              {action === 'NO_SHOW' && (
+                <Alert type="warning" showIcon style={{ marginBottom: 12 }} message="Khách không nhận / không trả tiền"
+                  description="Tiền chưa thu không tính doanh thu, nguyên liệu đã pha ghi hao hụt. Khách bùng nhiều lần sẽ phải thanh toán online trước khi đặt." />
+              )}
               <Checkbox checked={compensate} onChange={(e) => setCompensate(e.target.checked)}>Đền bù bằng voucher</Checkbox>
             </>}
           {withVoucher && (

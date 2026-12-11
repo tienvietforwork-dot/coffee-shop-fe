@@ -260,6 +260,7 @@ img {
 .g-status { padding: 6px 14px; border-radius: 999px; font-weight: 600; font-size: 13px; background: var(--latte); color: var(--roast); white-space: nowrap; }
 .g-status-completed { background: #dcf1e2; color: var(--green); }
 .g-status-cancelled,
+.g-status-no_show,
 .g-status-rejected { background: #f8dcd8; color: var(--red); }
 .g-status-pending { background: #fff1cc; color: #8a6100; }
 .g-closed { border-color: #f1c4bd; background: #fff6f4; }
@@ -968,3 +969,44 @@ img {
   .upsell-suggestion-photo { width: 60px; height: 68px; }
   .upsell-action-link { grid-column: 2; justify-self: start; padding: 5px 8px; }
 }
+/* Đơn chờ thanh toán ở quầy (giỏ lưu tạm) */
+.a-held { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; padding: 8px 10px; background: var(--caramel-soft); border-radius: 12px; }
+.a-held-title { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--roast); margin-right: 4px; }
+.a-held-title b { display: inline-grid; place-items: center; min-width: 20px; height: 20px; border-radius: 10px; background: var(--caramel); color: #fff; font-size: 12px; margin-left: 4px; }
+.a-held-tab { display: inline-flex; align-items: stretch; background: var(--paper); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.a-held-tab.is-late { border-color: #f0b25a; box-shadow: 0 0 0 2px rgba(240, 178, 90, 0.25); }
+.a-held-open { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 0; background: none; cursor: pointer; font: inherit; color: var(--ink); }
+.a-held-open:hover { background: #fbf4ea; }
+.a-held-label { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.a-held-time { font-size: 12px; color: var(--muted); }
+.a-held-tab.is-late .a-held-time { color: #d46b08; }
+.a-held-close { border: 0; border-left: 1px solid var(--line); background: none; cursor: pointer; color: var(--muted); padding: 0 8px; }
+.a-held-close:hover { color: var(--red); background: #fdf0ee; }
+.a-pick-tables { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; max-height: 50vh; overflow-y: auto; }
+.a-prio-rank { display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border-radius: 6px; background: #f3e3cc; color: #6f4e37; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.a-slip-done { text-align: center; padding: 8px 0; }
+.a-slip-no { font-size: 72px; font-weight: 900; line-height: 1; color: #5b3a26; margin-bottom: 8px; }
+/* Order tại quầy: sơ đồ bàn + điều phối rút gọn */
+.a-pos-home { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start; }
+@media (max-width: 1100px) { .a-pos-home { grid-template-columns: 1fr; } }
+.a-pos-panel { position: sticky; top: 12px; display: flex; flex-direction: column; gap: 8px; background: #fff; border: 1px solid #eadfd3; border-radius: 12px; padding: 12px; max-height: calc(100vh - 120px); }
+.a-pos-panel-head { display: flex; align-items: center; gap: 8px; }
+.a-pos-panel-link { margin-left: auto; font-size: 12px; }
+.a-pos-panel-body { overflow-y: auto; display: flex; flex-direction: column; gap: 8px; min-height: 120px; }
+.a-mini { border: 1px solid #eadfd3; border-radius: 10px; padding: 8px; cursor: pointer; display: flex; flex-direction: column; gap: 6px; }
+.a-mini:hover { border-color: #c9a27e; }
+.a-mini.is-new { border-left: 4px solid #faad14; }
+.a-mini-head { display: flex; gap: 8px; align-items: flex-start; }
+.a-mini-info { flex: 1; min-width: 0; font-size: 12px; }
+.a-mini-items { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+.a-mini-side { display: flex; flex-direction: column; align-items: flex-end; font-size: 12px; white-space: nowrap; }
+/* thanh tiến trình đơn: 6 bước chia đều trong khung (antd mặc định mỗi bước rộng 140px nên tràn ra ngoài) */
+.g-track-steps.ant-steps-label-vertical .ant-steps-item { flex: 1 1 0; min-width: 0; overflow: visible; }
+.g-track-steps.ant-steps-label-vertical .ant-steps-item-tail { margin-inline-start: 50%; padding: 4px 18px; }
+.g-track-steps.ant-steps-label-vertical .ant-steps-item-icon { margin-inline-start: calc(50% - 12px); }
+.g-track-steps.ant-steps-label-vertical .ant-steps-item-content { width: 100%; }
+.g-track-steps.ant-steps-label-vertical .ant-steps-item-title { font-size: 13px; white-space: normal; line-height: 1.3; }
+.g-map-pick { border: 1px solid var(--line, #eadcc9); border-radius: 12px; overflow: hidden; margin-bottom: 16px; }
+.g-map-pick .leaflet-container { font: inherit; }
+.g-map-pick-note { padding: 6px 10px; font-size: 12px; color: #595959; background: #fbf7f2; }
+.g-map-pick-note.is-warn { color: #ad4e00; background: #fff7e6; }

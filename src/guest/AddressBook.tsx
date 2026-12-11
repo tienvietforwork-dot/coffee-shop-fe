@@ -7,13 +7,14 @@ import { publicApi } from '@/api/public'
 import { money } from '@/lib/format'
 import { errorMessage } from '@/api/client'
 import { VnAddressInput } from '@/components/VnAddressInput'
-import { isCompleteVnAddress, loadVnUnits, parseVnAddress, vnAddressRule } from '@/lib/vnAddress'
+import { composeVnAddress, isCompleteVnAddress, loadVnUnits, matchVnAddress, parseVnAddress, vnAddressRule } from '@/lib/vnAddress'
+import { AddressMapPicker } from '@/components/AddressMapPicker'
 import { useDeliveryArea } from '@/lib/useDeliveryArea'
 
 /** địa chỉ giao của đơn: từ sổ địa chỉ ({@code id}) hoặc nhập cho riêng đơn này */
-export interface DeliveryPick { id?: number; label?: string; recipientName: string; recipientPhone: string; address: string; isDefault?: boolean }
+export interface DeliveryPick { id?: number; label?: string; recipientName: string; recipientPhone: string; address: string; isDefault?: boolean; lat?: number | null; lng?: number | null }
 
-type FormValues = { recipientName: string; recipientPhone: string; address: string; label?: string; isDefault?: boolean }
+type FormValues = { recipientName: string; recipientPhone: string; address: string; label?: string; isDefault?: boolean; lat?: number | null; lng?: number | null }
 
 /**
  * Địa chỉ nhận hàng kiểu Shopee: một khối tóm tắt + "Thay đổi" → danh sách địa chỉ đã lưu (chọn, sửa, xóa, thêm mới).
@@ -130,6 +131,18 @@ export function AddressBook({ value, onChange, loggedIn, prefill }: {
           <Form.Item name="address" label="Địa chỉ" rules={[vnAddressRule('nơi nhận')]} style={{ marginBottom: 4 }}><VnAddressInput deliveryOnly /></Form.Item>
           <Form.Item noStyle shouldUpdate={(a, b) => a.address !== b.address}>
             {({ getFieldValue }) => <DistanceHint address={getFieldValue('address')} />}
+          </Form.Item>
+          <Form.Item name="lat" hidden><Input /></Form.Item>
+          <Form.Item name="lng" hidden><Input /></Form.Item>
+          <Form.Item noStyle shouldUpdate={(a, b) => a.address !== b.address || a.lat !== b.lat}>
+            {({ getFieldValue }) => (
+              <AddressMapPicker address={getFieldValue('address')}
+                point={getFieldValue('lat') != null ? { lat: getFieldValue('lat'), lng: getFieldValue('lng') } : null}
+                onPoint={(p) => form.setFieldsValue({ lat: p.lat, lng: p.lng })}
+                onAddress={(raw) => form.setFieldsValue({
+                  address: composeVnAddress(matchVnAddress(raw, units, parseVnAddress(form.getFieldValue('address'), units))),
+                })} />
+            )}
           </Form.Item>
           {loggedIn && <>
             <Form.Item name="label" label="Loại địa chỉ">

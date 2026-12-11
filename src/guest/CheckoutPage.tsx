@@ -57,6 +57,8 @@ export function CheckoutPage() {
   const typed = useDebounced(rawAddress?.trim() || undefined)
   const address = isCompleteVnAddress(typed) ? typed : undefined
   const deliveryAddress = orderType === 'DELIVERY' ? address : undefined
+  // điểm khách xác nhận trên bản đồ: đo km đúng điểm đó
+  const deliveryPoint = deliveryAddress && pick?.lat != null && pick?.lng != null ? { deliveryLat: pick.lat, deliveryLng: pick.lng } : {}
   const { data: shipping } = useQuery({ queryKey: ['delivery-settings-public'], queryFn: publicApi.deliverySettings, staleTime: 5 * 60_000 })
   // chọn xong tỉnh + phường đã biết có ngoài khu vực giao không
   const area = useDeliveryArea(orderType === 'DELIVERY' ? rawAddress : undefined)
@@ -67,11 +69,11 @@ export function CheckoutPage() {
   const closedNow = !!hours && !hours.isOpen(dayjs())
 
   const quote = useQuery({
-    queryKey: ['quote', cart?.sessionCode, cart?.subtotal, orderType, appliedVoucher, appliedVoucher ? phone : null, deliveryAddress, deliveryTime],
+    queryKey: ['quote', cart?.sessionCode, cart?.subtotal, orderType, appliedVoucher, appliedVoucher ? phone : null, deliveryAddress, deliveryTime, deliveryPoint.deliveryLat, deliveryPoint.deliveryLng],
     enabled: !!cart && (cart.items.length > 0 || !!cart.bundles?.length),
     retry: false,
     queryFn: () =>
-      publicApi.quote(cart!.sessionCode, { orderType, voucherCode: appliedVoucher, customerPhone: phone || undefined, deliveryAddress, deliveryTime }),
+      publicApi.quote(cart!.sessionCode, { orderType, voucherCode: appliedVoucher, customerPhone: phone || undefined, deliveryAddress, deliveryTime, ...deliveryPoint }),
   })
 
   useEffect(() => {
@@ -127,7 +129,7 @@ export function CheckoutPage() {
       customerPhone: v.customerPhone || delivery?.recipientPhone,
       addressId: isCustomer ? delivery?.id : undefined,
       delivery: delivery
-        ? { recipientName: delivery.recipientName, recipientPhone: delivery.recipientPhone, address: delivery.address }
+        ? { recipientName: delivery.recipientName, recipientPhone: delivery.recipientPhone, address: delivery.address, lat: delivery.lat, lng: delivery.lng }
         : undefined,
       pickupTime: v.pickupTime ? v.pickupTime.format('YYYY-MM-DDTHH:mm:ss') : undefined,
       paymentMethod: v.paymentMethod,
