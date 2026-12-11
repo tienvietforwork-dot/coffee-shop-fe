@@ -38,4 +38,4 @@ export const accountApi = {
   setSubscriptionStatus: (id: number, status: SubscriptionStatus) => d(apiClient.patch<Subscription>(`/account/subscriptions/${id}/status`, { status })),
 }
 
-export interface SavedAddress { id: number; label?: string; recipientName: string; recipientPhone: string; address: string; isDefault: boolean }
+export interface SavedAddress { id: number; label?: string; recipientName: string; recipientPhone: string; address: string; isDefault: boolean; lat?: number | null; lng?: number | null }

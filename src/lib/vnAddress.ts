@@ -42,3 +42,20 @@ export const vnAddressRule = (label = 'địa chỉ') => ({
 
 /** đủ số nhà / đường + phường + tỉnh (để đo km): composed strings have at least 3 parts */
 export const isCompleteVnAddress = (s?: string) => !!s && s.split(',').filter((x) => x.trim()).length >= 3
+
+const bare = (s: string) => unitKey(s).replace(/^(thanh pho|tp\.?|tinh|phuong|xa|dac khu|thi tran)\s+/, '').trim()
+
+/**
+ * Chữ bản đồ trả về ("12 Lê Lợi, Phường Bến Nghé, Hồ Chí Minh") → địa chỉ theo danh mục tỉnh / phường của quán.
+ * Không khớp được tỉnh / phường thì giữ tỉnh / phường khách đang chọn, chỉ lấy số nhà / đường.
+ */
+export function matchVnAddress(raw: string, units: VnProvince[], current: VnAddress): VnAddress {
+  const segs = raw.split(',').map((s) => s.trim()).filter(Boolean)
+  const street = segs[0] ?? ''
+  const pIdx = [...segs].reverse().findIndex((s) => units.some((u) => bare(u.n) === bare(s)))
+  const province = pIdx < 0 ? undefined : units.find((u) => bare(u.n) === bare(segs[segs.length - 1 - pIdx]))
+  if (!province) return { ...current, street }
+  const ward = segs.map((s) => province.w.find(([, n]) => bare(n) === bare(s))).find(Boolean)
+  if (!ward) return province.n === current.province ? { ...current, street } : { street, province: province.n }
+  return { street, ward: ward[1], province: province.n }
+}

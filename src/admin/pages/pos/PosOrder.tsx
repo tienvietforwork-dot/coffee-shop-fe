@@ -1,7 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, App, Button, Card, Checkbox, Col, Empty, Form, Input, InputNumber, Modal, Row, Segmented, Select, Space, Tag } from 'antd'
-import { ArrowLeftOutlined, CarOutlined, DeleteOutlined, ExclamationCircleFilled, SearchOutlined, ShoppingOutlined } from '@ant-design/icons'
+import { Alert, App, Button, Card, Checkbox, Col, Dropdown, Empty, Form, Input, InputNumber, Modal, Row, Segmented, Select, Space, Tag, Tooltip } from 'antd'
+import {
+  ArrowLeftOutlined, CarOutlined, DeleteOutlined, ExclamationCircleFilled, PauseCircleOutlined, SearchOutlined, ShoppingOutlined,
+  SwapOutlined, TableOutlined,
+} from '@ant-design/icons'
+import { holdCart, takeHeld, type CartDraft, type HeldCart, type HeldLine } from '@/lib/posHeld'
+import { HeldTabs } from './HeldTabs'
 import dayjs from 'dayjs'
 import { coreApi } from '@/api/core'
 import { publicApi } from '@/api/public'
@@ -17,12 +22,19 @@ import { VnAddressInput } from '@/components/VnAddressInput'
 import { isCompleteVnAddress, vnAddressRule } from '@/lib/vnAddress'
 import { MoneyInput } from '../../components/MoneyInput'
 import { StatusTag } from '../../components/StatusTag'
+import { publishDisplay, type DisplayRow } from '@/lib/customerDisplay'
+import { orderNo } from '@/lib/orderInfo'
+import { printOrderSlip } from '@/lib/print'
+import { CustomerDisplayButton } from './CustomerDisplayButton'
 
 /** Đơn đang làm ở màn order tại quầy: một bàn (trả sau), mang về, hoặc giao hàng. */
-export type PosTarget = { kind: 'TABLE'; table: TableBoard } | { kind: 'TAKE_AWAY' } | { kind: 'DELIVERY' }
+export type PosTarget = ({ kind: 'TABLE'; table: TableBoard } | { kind: 'TAKE_AWAY' } | { kind: 'DELIVERY' }) & {
+  /** giỏ mang theo: mở lại đơn chờ / đổi loại đơn giữa chừng */
+  draft?: CartDraft
+}
 
 /** one line of the order being taken: a coffee, or a combo when bundleId is set */
-interface Line { key: string; coffeeId?: number; bundleId?: number; name: string; price: number; quantity: number }
+type Line = HeldLine
 
 const PHONE = /^0\d{9,10}$/
 const unpaidOf = (o: Order) => o.payments.filter((p) => p.status === 'PENDING').reduce((a, p) => a + Number(p.amount), 0)
@@ -32,22 +44,29 @@ const unpaidOf = (o: Order) => o.payments.filter((p) => p.status === 'PENDING').
  * bàn — các lượt đã gọi, "Gửi món" (trả sau) và "Thanh toán" (thu hết, trả bàn);
  * mang về — thu tiền ngay; giao hàng — SĐT (tìm khách, tự điền tên + địa chỉ đã lưu), họ tên, địa chỉ.
  */
-export function PosOrder({ target, onBack }: { target: PosTarget; onBack: () => void }) {
+export function PosOrder({ target, onBack, onSwitch }: {
+  target: PosTarget; onBack: () => void
+  /** mở màn order khác (loại khác / bàn khác / đơn chờ), mang theo giỏ trong target.draft */
+  onSwitch: (t: PosTarget) => void
+}) {
   const { message, modal } = App.useApp()
   const qc = useQueryClient()
   const kind = target.kind
   const table = target.kind === 'TABLE' ? target.table : undefined
   const orderType: OrderType = kind === 'TABLE' ? 'DINE_IN' : kind
   const isDelivery = kind === 'DELIVERY'
+  const draft = target.draft
 
   const { data: menu } = useQuery({ queryKey: ['menu'], queryFn: publicApi.menu })
   const { data: bundleData } = useQuery({ queryKey: ['merch-public-bundles'], queryFn: merchandisingApi.publicBundles, retry: 1 })
   const [cat, setCat] = useState<number | 'all' | 'combo'>('all')
   const [search, setSearch] = useState('')
-  const [lines, setLines] = useState<Line[]>([])
-  const [payment, setPayment] = useState<PaymentMethod>('CASH')
-  const [paidNow, setPaidNow] = useState(false)
-  const [voucher, setVoucher] = useState('')
+  const [lines, setLines] = useState<Line[]>(draft?.lines ?? [])
+  const [payment, setPayment] = useState<PaymentMethod>(draft?.payment ?? 'CASH')
+  const [paidNow, setPaidNow] = useState(draft?.paidNow ?? false)
+  const [voucher, setVoucher] = useState(draft?.voucher ?? '')
+  /** tab đơn chờ đang mở lại (lưu chờ lần nữa thì giữ tên) */
+  const [heldMeta, setHeldMeta] = useState(draft?.id ? { id: draft.id, label: draft.label } : undefined)
   const [saved, setSaved] = useState<CustomerLookup['addresses']>([])
   const [form] = Form.useForm()
   const phone = Form.useWatch('customerPhone', form) as string | undefined
@@ -99,10 +118,15 @@ export function PosOrder({ target, onBack }: { target: PosTarget; onBack: () => 
       setSaved(c.addresses)
       form.setFieldsValue({ customerName: c.fullName ?? def?.recipientName, ...(isDelivery && def ? { address: def.address } : {}) })
       message.success(`${c.fullName ?? c.phone} · ${c.loyaltyPoints} điểm${isDelivery && c.addresses.length ? ` · ${c.addresses.length} địa chỉ đã lưu` : ''}`)
+      if (c.noShowCount) message.warning(`Khách đã bùng ${c.noShowCount} đơn (đã pha mà không nhận / không trả) — nên thu tiền trước`, 6)
     },
     onError: () => { setSaved([]); message.info(isDelivery ? 'Khách mới — nhập họ tên và địa chỉ' : 'Khách mới — sẽ tạo hồ sơ khi đặt đơn') },
   })
-  const looked = useRef<string>()
+  // giỏ mang sang đã có SĐT: không tự tra lại (tra lại sẽ đè địa chỉ / tên đã nhập)
+  const looked = useRef<string | undefined>(draft?.customerPhone)
+  useEffect(() => {
+    if (draft) form.setFieldsValue({ customerPhone: draft.customerPhone, customerName: draft.customerName, address: draft.address, note: draft.note })
+  }, [form, draft])
   useEffect(() => {
     if (!isDelivery || !phone || !/^0\d{9}$/.test(phone) || looked.current === phone) return
     looked.current = phone
@@ -121,12 +145,18 @@ export function PosOrder({ target, onBack }: { target: PosTarget; onBack: () => 
       refresh()
       setLines([]); setVoucher('')
       if (table) {
-        message.success(`Đã gửi ${o.items.reduce((n, i) => n + i.quantity, 0)} món · bàn ${table.tableNo} · ${o.orderCode}`)
+        message.success(`Đã gửi ${o.items.reduce((n, i) => n + i.quantity, 0)} món · bàn ${table.tableNo} · số ${orderNo(o)}`)
         form.resetFields(['note'])
         return
       }
-      modal.success({ title: `Đã tạo đơn ${o.orderCode}`, content: `Tổng ${money(o.totalAmount)} · ${o.paid ? 'đã thanh toán' : 'chưa thu tiền'}` })
-      form.resetFields(); setSaved([]); looked.current = undefined
+      thanked.current = true
+      publishDisplay({ mode: 'thanks', code: orderNo(o), total: Number(o.totalAmount), paid: o.paid, title })
+      modal.confirm({
+        icon: null, title: `Đã tạo đơn · số ${orderNo(o)}`,
+        content: <div className="a-slip-done"><div className="a-slip-no">{orderNo(o)}</div><div className="a-muted">{o.orderCode} · Tổng {money(o.totalAmount)} · {o.paid ? 'đã thanh toán' : 'chưa thu tiền'}</div></div>,
+        okText: 'In phiếu số', cancelText: 'Đóng', onOk: () => printOrderSlip(o),
+      })
+      form.resetFields(); setSaved([]); setHeldMeta(undefined); looked.current = undefined
     },
     onError: (e) => message.error(errorMessage(e)),
   })
@@ -139,6 +169,8 @@ export function PosOrder({ target, onBack }: { target: PosTarget; onBack: () => 
     onSuccess: () => {
       refresh()
       setPayOpen(false)
+      thanked.current = true
+      publishDisplay({ mode: 'thanks', code: sent.map((o) => orderNo(o)).join(', ') || '—', total: due, paid: true, title: `Bàn ${table!.tableNo}` })
       message.success(due ? `Đã thu ${money(due)} · bàn ${table!.tableNo} đã trống` : `Đã trả bàn ${table!.tableNo}`)
       onBack()
     },
@@ -165,18 +197,115 @@ export function PosOrder({ target, onBack }: { target: PosTarget; onBack: () => 
 
   const blocked = !lines.length || !!q?.voucherMessage || (isDelivery && (!!area?.outside || belowMin))
   const title = table ? `Bàn ${table.tableNo}` : kind === 'TAKE_AWAY' ? 'Mang về' : 'Giao hàng'
+
+  // màn hình khách: gửi hóa đơn đang làm mỗi khi đổi (sau lời cảm ơn thì chờ lần đổi kế tiếp)
+  const customerName = Form.useWatch('customerName', form) as string | undefined
+  const thanked = useRef(false)
+  useEffect(() => {
+    if (thanked.current) {
+      if (!lines.length) return
+      thanked.current = false
+    }
+    const rows: DisplayRow[] = []
+    if (lines.length) {
+      rows.push({ label: 'Tạm tính', amount: (q?.subtotal ?? goods) + itemOff.discount })
+      if (itemOff.discount) rows.push({ label: itemOff.label, amount: itemOff.discount, tone: 'discount' })
+      if (q?.promotionDiscount) rows.push({ label: q.promotionName ?? 'Khuyến mãi', amount: q.promotionDiscount, tone: 'discount' })
+      if (q?.voucherDiscount) rows.push({ label: 'Voucher', amount: q.voucherDiscount, tone: 'discount' })
+      if (q?.voucherMessage) rows.push({ label: q.voucherMessage, amount: 0, tone: 'warn' })
+      if (q?.shippingFee) rows.push({ label: 'Phí giao', amount: q.shippingFee })
+    }
+    publishDisplay({
+      mode: 'order', title, customerName: customerName?.trim() || undefined,
+      lines: lines.map((l) => ({ name: l.name, quantity: l.quantity, price: l.price, combo: l.bundleId != null })),
+      sent: table ? sent.map((o) => ({
+        code: `Số ${orderNo(o)}`, status: ORDER_STATUS[o.status].text,
+        items: o.items.map((i) => ({ name: i.coffeeName, quantity: i.quantity, amount: Number(i.lineTotal) })),
+      })) : undefined,
+      rows,
+      total: q?.total ?? lines.reduce((a, l) => a + l.price * l.quantity, 0),
+      totalLabel: table && sent.length ? 'Gọi thêm' : 'Tổng cộng',
+      due: table ? due : undefined,
+    })
+  }, [lines, q, sent, due, title, table, customerName, goods, itemOff.discount, itemOff.label])
+  // rời màn order → màn khách về màn chào (trừ khi đang hiện lời cảm ơn)
+  useEffect(() => () => { if (!thanked.current) publishDisplay({ mode: 'idle' }) }, [])
   const where = table ? [live?.floor, live?.area].filter(Boolean).join(' · ') : undefined
+
+  // ---- đơn chờ & đổi loại đơn: giỏ (món + SĐT, tên, địa chỉ, ghi chú, voucher) đi theo ----
+  const draftNow = (): CartDraft => {
+    const v = form.getFieldsValue()
+    return {
+      id: heldMeta?.id, label: heldMeta?.label, lines, payment, paidNow, voucher: voucher || undefined,
+      customerPhone: v.customerPhone || undefined, customerName: v.customerName || undefined,
+      address: v.address || undefined, note: v.note || undefined,
+    }
+  }
+  const clearCart = () => {
+    setLines([]); setVoucher(''); setHeldMeta(undefined); setSaved([])
+    form.resetFields(); looked.current = undefined
+  }
+  /** khách chưa thanh toán được: cất giỏ thành tab chờ, màn order trống cho khách sau */
+  const hold = () => {
+    if (table || !lines.length) return
+    const h = holdCart({ ...draftNow(), kind: kind as HeldCart['kind'], total: q?.total ?? lines.reduce((a, l) => a + l.price * l.quantity, 0) })
+    clearCart()
+    message.success(`Đã lưu chờ “${h.label}”`)
+  }
+  const openHeld = (h: HeldCart) => {
+    if (table && lines.length) { message.warning('Gửi hoặc xóa các món chưa gửi của bàn trước'); return }
+    hold()
+    takeHeld(h.id)
+    onSwitch({ kind: h.kind, draft: h })
+  }
+  const [pickTable, setPickTable] = useState(false)
+  const { data: tables = [] } = useQuery({ queryKey: ['tables', 'board'], queryFn: coreApi.tableBoard, enabled: pickTable })
+  /** khách đổi ý giữa chừng: mang về ↔ giao hàng ↔ tại bàn (bàn: chỉ các món chưa gửi đi theo) */
+  const switchTo = (t: PosTarget) => {
+    setPickTable(false)
+    onSwitch({ ...t, draft: draftNow() })
+  }
+  const back = () => {
+    if (table || !lines.length) { onBack(); return }
+    const m = modal.confirm({
+      title: 'Giỏ còn món chưa tạo đơn', content: 'Lưu thành đơn chờ để thanh toán sau, hay bỏ giỏ này?',
+      maskClosable: false, keyboard: false,
+      footer: (
+        <Space style={{ marginTop: 16, width: '100%', justifyContent: 'flex-end' }}>
+          <Button onClick={() => m.destroy()}>Ở lại</Button>
+          <Button danger onClick={() => { m.destroy(); onBack() }}>Bỏ giỏ</Button>
+          <Button type="primary" onClick={() => { m.destroy(); hold(); onBack() }}>Lưu chờ</Button>
+        </Space>
+      ),
+    })
+  }
+  const switchItems = [
+    kind !== 'TAKE_AWAY' && { key: 'TAKE_AWAY', icon: <ShoppingOutlined />, label: 'Mang về' },
+    kind !== 'DELIVERY' && { key: 'DELIVERY', icon: <CarOutlined />, label: 'Giao hàng' },
+    { key: 'TABLE', icon: <TableOutlined />, label: table ? 'Bàn khác…' : 'Tại bàn…' },
+  ].filter(Boolean) as { key: string; icon: ReactNode; label: string }[]
 
   return (
     <>
       <div className="a-pos-bar">
-        <Button icon={<ArrowLeftOutlined />} onClick={onBack}>Sơ đồ bàn</Button>
+        <Button icon={<ArrowLeftOutlined />} onClick={back}>Sơ đồ bàn</Button>
         <h2>
           {kind === 'TAKE_AWAY' && <ShoppingOutlined />}{isDelivery && <CarOutlined />} {title}
+          {heldMeta?.label && <Tag color="gold" bordered={false}>Đơn chờ · {heldMeta.label}</Tag>}
         </h2>
         {where && <span className="a-muted">{where}{table?.capacity ? ` · ${table.capacity} chỗ` : ''}</span>}
         {table && (live?.occupied ? <Tag color="orange">Có khách{live.since ? ` từ ${dayjs(live.since).format('HH:mm')}` : ''}</Tag> : <Tag color="green">Bàn trống</Tag>)}
+        <Space style={{ marginLeft: 'auto' }}>
+          <Tooltip title={table ? 'Mang các món chưa gửi sang mang về / giao hàng / bàn khác' : 'Khách đổi ý: món đang chọn và thông tin khách đi theo'}>
+            <Dropdown disabled={!!table && !lines.length} trigger={['click']}
+              menu={{ items: switchItems, onClick: ({ key }) => (key === 'TABLE' ? setPickTable(true) : switchTo({ kind: key as 'TAKE_AWAY' | 'DELIVERY' })) }}>
+              <Button icon={<SwapOutlined />}>Chuyển sang</Button>
+            </Dropdown>
+          </Tooltip>
+          <CustomerDisplayButton />
+        </Space>
       </div>
+      <HeldTabs onOpen={openHeld} />
       <Row gutter={16}>
         <Col xs={24} lg={14}>
           <Card>
@@ -238,7 +367,7 @@ export function PosOrder({ target, onBack }: { target: PosTarget; onBack: () => 
                   {sent.map((o) => (
                     <div key={o.id} className="a-pos-round">
                       <div className="a-pos-round-head">
-                        <span className="a-muted small">{dayjs(o.orderedAt).format('HH:mm')} · {o.orderCode}</span>
+                        <span className="a-muted small">{dayjs(o.orderedAt).format('HH:mm')} · <b>Số {orderNo(o)}</b></span>
                         <StatusTag label={ORDER_STATUS[o.status]} />
                         {o.paid && <Tag color="green" bordered={false}>Đã thu</Tag>}
                       </div>
@@ -316,13 +445,31 @@ export function PosOrder({ target, onBack }: { target: PosTarget; onBack: () => 
                 </Button>
               </Space.Compact>
             ) : (
-              <Button type="primary" size="large" block disabled={blocked || (isDelivery && quote.isError)} loading={create.isPending} onClick={submit}>
-                {kind === 'TAKE_AWAY' ? `Thu tiền & tạo đơn${q ? ` · ${money(q.total)}` : ''}` : 'Tạo đơn giao'}
-              </Button>
+              <Space.Compact block>
+                <Tooltip title="Khách chưa thanh toán được: cất giỏ thành đơn chờ, gọi cho khách sau">
+                  <Button size="large" icon={<PauseCircleOutlined />} disabled={!lines.length} onClick={hold}>Lưu chờ</Button>
+                </Tooltip>
+                <Button type="primary" size="large" style={{ flex: 1 }} disabled={blocked || (isDelivery && quote.isError)} loading={create.isPending} onClick={submit}>
+                  {kind === 'TAKE_AWAY' ? `Thu tiền & tạo đơn${q ? ` · ${money(q.total)}` : ''}` : 'Tạo đơn giao'}
+                </Button>
+              </Space.Compact>
             )}
           </Card>
         </Col>
       </Row>
+
+      <Modal open={pickTable} title="Chuyển sang bàn" footer={null} onCancel={() => setPickTable(false)} destroyOnHidden>
+        <p className="a-muted">Các món đang chọn{table ? ' (chưa gửi)' : ''} và ghi chú sẽ chuyển sang bàn được chọn — bấm “Gửi món” ở bàn đó để gửi bar.</p>
+        <div className="a-pick-tables">
+          {tables.filter((t) => t.status !== 'INACTIVE' && t.id !== table?.id).map((t) => (
+            <Button key={t.id} onClick={() => switchTo({ kind: 'TABLE', table: t })}
+              type={t.occupied ? 'default' : 'dashed'} style={{ height: 'auto', padding: '6px 10px', textAlign: 'left' }}>
+              <b>Bàn {t.tableNo}</b>
+              <div className="a-muted small">{[t.floor, t.area].filter(Boolean).join(' · ')}{t.occupied ? ' · có khách' : ' · trống'}</div>
+            </Button>
+          ))}
+        </div>
+      </Modal>
 
       {table && (
         <Modal open={payOpen} title={`Thanh toán bàn ${table.tableNo}`} onCancel={() => setPayOpen(false)}
@@ -330,9 +477,9 @@ export function PosOrder({ target, onBack }: { target: PosTarget; onBack: () => 
           okButtonProps={{ disabled: waiting.length > 0, loading: checkout.isPending }} destroyOnHidden>
           {lines.length > 0 && <Alert type="warning" showIcon style={{ marginBottom: 12 }} message={`Còn ${lines.length} món chưa gửi — gửi món hoặc xóa trước khi thanh toán`} />}
           {waiting.length > 0 && <Alert type="error" showIcon style={{ marginBottom: 12 }}
-            message={`Đơn khách tự gọi chưa nhận pha: ${waiting.map((o) => o.orderCode).join(', ')}`} description="Nhận hoặc hủy ở màn Điều phối đơn trước khi thanh toán." />}
+            message={`Đơn khách tự gọi chưa nhận pha: ${waiting.map((o) => `số ${orderNo(o)}`).join(', ')}`} description="Nhận hoặc hủy ở màn Điều phối đơn trước khi thanh toán." />}
           {sent.map((o) => (
-            <div key={o.id} className="a-line"><span>{o.orderCode} · {o.items.reduce((n, i) => n + i.quantity, 0)} món</span>
+            <div key={o.id} className="a-line"><span>Số {orderNo(o)} · {o.items.reduce((n, i) => n + i.quantity, 0)} món</span>
               <span>{o.paid ? <Tag color="green" bordered={false}>Đã thu</Tag> : money(unpaidOf(o))}</span></div>
           ))}
           {!sent.length && <div className="a-muted">Bàn không còn đơn nào — trả bàn để mở lại.</div>}

@@ -60,6 +60,8 @@ export function DashboardPage() {
     a.refundPending > 0 && { text: `${a.refundPending} khoản chờ hoàn tiền thủ công`, link: '/admin/payment-reconciliation' },
     a.failedNotifications > 0 && { text: `${a.failedNotifications} tin nhắn gửi khách lỗi hôm nay`, link: '/admin/notifications' },
     a.failedInvoices > 0 && { text: `${a.failedInvoices} hóa đơn điện tử phát hành lỗi`, link: '/admin/invoices' },
+    a.expiredBatches > 0 && { text: `${a.expiredBatches} lô nguyên liệu đã quá hạn`, link: '/admin/materials' },
+    a.expiringBatches > 0 && { text: `${a.expiringBatches} lô nguyên liệu sắp hết hạn`, link: '/admin/materials' },
     data.lateOrders.length > 0 && { text: `${data.lateOrders.length} đơn chờ quá 15 phút`, link: '/admin/orders' },
   ].filter(Boolean) as { text: string; link: string }[]
 

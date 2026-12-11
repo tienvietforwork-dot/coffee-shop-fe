@@ -8,6 +8,8 @@ export type OrderType = 'DINE_IN' | 'TAKE_AWAY' | 'DELIVERY'
 export type OrderChannel = 'COUNTER' | 'QR' | 'ONLINE'
 export type OrderStatus =
   | 'PENDING' | 'CONFIRMED' | 'PREPARING' | 'READY' | 'DELIVERING' | 'COMPLETED' | 'REJECTED' | 'CANCELLED'
+  /** khách bùng: đồ đã pha mà khách không nhận / không trả tiền */
+  | 'NO_SHOW'
 export type PaymentMethod = 'CASH' | 'BANK_TRANSFER' | 'E_WALLET' | 'CARD'
 export type PaymentStatus = 'PENDING' | 'PAID' | 'FAILED' | 'REFUNDED' | 'REFUND_PENDING'
 /** quán tự giao: chờ giao → đang giao → đã giao / giao không thành công (BOOKED, DRIVER_ACCEPTED: dữ liệu cũ) */
@@ -168,13 +170,60 @@ export interface Recipe {
   updatedBy?: string
 }
 
-/** a material is just a name + unit; how much of it goes in a cup lives on the coffee's recipe */
+/** đơn vị tính dùng chung; materialCount = số nguyên liệu đang dùng (đang dùng thì không xóa được) */
+export interface Unit { id: number; name: string; materialCount: number }
+/** quy cách đóng gói: 1 gói = size đơn vị tính của nguyên liệu */
+export interface MaterialPackage { id: number; name: string; size: number }
+export type ExpiryStatus = 'EXPIRED' | 'EXPIRING' | 'OK' | 'NO_EXPIRY'
+/** lô nguyên liệu = 1 dòng nhập kho: quy cách × số gói, một hạn sử dụng chung */
+export interface MaterialBatch {
+  id: number
+  code: string
+  receiptCode?: string | null
+  materialId: number
+  materialName: string
+  unit: string
+  packageName?: string | null
+  packageSize?: number | null
+  packageCount?: number | null
+  /** nhập vào / còn lại, theo đơn vị tính */
+  quantity: number
+  remaining: number
+  expiryDate?: string | null
+  receivedDate: string
+  note?: string | null
+  /** số ngày đến hạn (âm = quá hạn) */
+  daysLeft?: number | null
+  expiryStatus: ExpiryStatus
+  warningDays: number
+  /** lô đang tiêu hao của nguyên liệu */
+  consuming: boolean
+}
+export interface MaterialBatchMovement {
+  id: number
+  kind: 'CONSUME' | 'RESTORE' | 'DISPOSE' | 'WASTE'
+  quantity: number
+  orderId?: number | null
+  note?: string | null
+  createdBy: string
+  createdAt: string
+}
+
+/** nguyên liệu: tên, đơn vị tính, quy cách, các lô còn hàng; định lượng mỗi ly nằm ở công thức của món */
 export interface Material {
   id: number
   name: string
   unit: string
-  /** số lượng hiện có */
+  /** số lượng hiện có = tổng còn lại các lô */
   quantity: number
+  /** lô còn hạn ≤ số ngày này thì cảnh báo */
+  expiryWarningDays: number
+  consumingBatchId?: number | null
+  packages: MaterialPackage[]
+  /** các lô còn hàng, hạn gần nhất trước */
+  batches: MaterialBatch[]
+  expiringBatches: number
+  expiredBatches: number
   /** số ly pha được ít nhất trong các món dùng nguyên liệu này */
   cupsLeft?: number | null
   /** coffees whose active recipe uses this material (quantity per cup) */
@@ -216,6 +265,8 @@ export interface DiningTable {
   qrCode: string
   floor?: string
   area?: string
+  floorId?: number | null
+  areaId?: number | null
   capacity?: number
   status: TableStatus
   /** chỉ có ở danh sách bàn: đơn đang mở tại bàn và đơn tại bàn hôm nay */
@@ -316,6 +367,9 @@ export interface Shipment {
   recipientName: string
   recipientPhone: string
   address: string
+  /** điểm khách xác nhận trên bản đồ (null = địa chỉ cũ, chỉ có chữ) */
+  lat?: number | null
+  lng?: number | null
   /** quãng đường quán → địa chỉ (km, ước tính) và khu vực tính phí */
   distanceKm?: number
   zone?: string
@@ -371,6 +425,8 @@ export interface OrderItem {
 export interface Order {
   id: number
   orderCode: string
+  /** số thứ tự trong ngày (đơn đầu ngày = 1): gọi số, in phiếu / tem / hóa đơn */
+  dailyNo?: number | null
   status: OrderStatus
   orderType: OrderType
   channel: OrderChannel
@@ -421,7 +477,14 @@ export interface Incident {
   reportedBy?: string
   resolvedAt?: string
   vouchers: { code: string; discountValue: number; discountType?: VoucherDiscountType; expiresAt?: string }[]
+  /** hành động khi xử lý: làm lại món / hoàn tiền một phần / khách bùng */
+  action?: IncidentAction
+  refundAmount?: number
+  /** các món đã làm lại, VD "2 × Latte" */
+  remakeNote?: string
 }
+
+export type IncidentAction = 'NONE' | 'REMAKE' | 'REFUND' | 'NO_SHOW'
 
 /** Loại voucher đang phát được, để chọn khi đền bù sự cố */
 export interface IncidentVoucherOption {
@@ -440,6 +503,8 @@ export interface CustomerLookup {
   fullName?: string
   phone: string
   loyaltyPoints: number
+  /** số đơn khách đã bùng (đồ đã pha mà không nhận / không trả tiền) */
+  noShowCount?: number
   addresses: {
     id: number
     label?: string
@@ -468,7 +533,7 @@ export interface Dashboard {
   delivery: { waiting: number; delivering: number; deliveredToday: number }
   cashShift?: CashShift | null
   staffing: { scheduled: number; working: number; late: number; absent: number; workingNames: string[] }
-  alerts: { soldOutCoffees: string[]; openIncidents: number; refundPending: number; failedNotifications: number; failedInvoices: number }
+  alerts: { soldOutCoffees: string[]; openIncidents: number; refundPending: number; failedNotifications: number; failedInvoices: number; expiringBatches: number; expiredBatches: number }
   topCoffeesToday: DashboardTopCoffee[]
   generatedAt: string
 }
@@ -478,6 +543,9 @@ export interface DeliveryAddress {
   recipientName: string
   recipientPhone: string
   address: string
+  /** điểm khách chấm / xác nhận trên bản đồ */
+  lat?: number | null
+  lng?: number | null
 }
 
 /** ca thu ngân; while open the sales figures are live */
@@ -565,6 +633,8 @@ export interface DeliverySettings {
   shopAddress: string; shopLat?: number; shopLng?: number; openTime?: string; closeTime?: string
   freeShipThreshold?: number; minOrderAmount?: number; provider?: string
   freeShipGroupIds?: number[]
+  /** khách đã bùng ≥ N đơn thì đặt online / QR phải thanh toán trước; 0 = tắt */
+  noShowLimit?: number
   /** mọi nhóm khách CRM (chỉ đọc) */
   groups?: { id: number; name: string }[]
 }
@@ -576,7 +646,7 @@ export interface ShipmentEvent { id: number; source: 'STAFF' | 'PARTNER' | 'SYST
 
 /** hóa đơn điện tử khởi tạo từ máy tính tiền */
 export interface Invoice {
-  id: number; orderId: number; orderCode: string
+  id: number; orderId: number; orderCode: string; dailyNo?: number | null
   kind: 'ORIGINAL' | 'REPLACEMENT' | 'ADJUSTMENT'; relatedId?: number; relatedNo?: string
   status: 'PENDING' | 'ISSUED' | 'FAILED' | 'REPLACED'
   templateCode: string; series: string; invoiceNo?: string; taxAuthorityCode?: string; lookupCode?: string; lookupUrl?: string
@@ -648,3 +718,11 @@ export interface TableBoard {
   /** đơn khách tự gọi qua QR chưa nhận pha */
   waiting: number
 }
+
+/** điểm trên bản đồ: {@code precision} ADDRESS (đúng điểm) / WARD / PROVINCE (gần đúng: trung tâm phường / tỉnh) */
+export interface GeoPoint { lat: number; lng: number; precision: 'ADDRESS' | 'WARD' | 'PROVINCE'; address?: string | null }
+
+/** khu vực trong một tầng; tables = số bàn đang xếp vào */
+export interface TableArea { id: number; floorId: number; name: string; sortOrder: number; tables: number }
+/** tầng của sơ đồ bàn kèm khu vực; tables = số bàn đang xếp vào tầng */
+export interface TableFloor { id: number; name: string; sortOrder: number; tables: number; areas: TableArea[] }

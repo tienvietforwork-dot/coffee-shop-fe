@@ -9,7 +9,7 @@ import { InvoiceBuyerFields } from '@/admin/components/InvoiceBuyerForm'
 import { ORDER_STATUS, ORDER_TYPE, PAYMENT_METHOD, PAYMENT_STATUS, SHIPMENT_STATUS, dateTime, money } from '@/lib/format'
 import { useOrderLive } from './useOrderLive'
 
-const FINAL: OrderStatus[] = ['COMPLETED', 'CANCELLED', 'REJECTED']
+const FINAL: OrderStatus[] = ['COMPLETED', 'CANCELLED', 'REJECTED', 'NO_SHOW']
 
 function steps(order: Order): { key: OrderStatus; title: string }[] {
   const s: { key: OrderStatus; title: string }[] = [
@@ -45,7 +45,7 @@ export function OrderTrackingPage() {
   liveRef.current = live
 
   const completed = order?.status === 'COMPLETED'
-  const { data: invoices = [] } = useQuery({ queryKey: ['track-invoices', code], enabled: completed, queryFn: () => publicApi.invoices(code), refetchInterval: 15000 })
+  const { data: invoices = [] } = useQuery({ queryKey: ['track-invoices', code], enabled: completed || order?.status === 'NO_SHOW', queryFn: () => publicApi.invoices(code), refetchInterval: 15000 })
   const invoice = [...invoices].reverse().find((i) => i.kind !== 'ADJUSTMENT' && i.status !== 'REPLACED')
   const [invoiceOpen, setInvoiceOpen] = useState(false)
   const [invoiceForm] = Form.useForm()
@@ -74,7 +74,7 @@ export function OrderTrackingPage() {
   if (isLoading) return <div className="g-container g-page g-center"><Spin size="large" /></div>
   if (isError || !order) return <Result status="404" title="Không tìm thấy đơn hàng" extra={<Link to="/menu" className="g-cta">Về thực đơn</Link>} />
 
-  const closed = order.status === 'CANCELLED' || order.status === 'REJECTED'
+  const closed = order.status === 'CANCELLED' || order.status === 'REJECTED' || order.status === 'NO_SHOW'
   const st = steps(order)
   const current = Math.max(0, st.findIndex((s) => s.key === order.status))
 
@@ -105,7 +105,7 @@ export function OrderTrackingPage() {
         </div>
       ) : (
         <div className="g-panel">
-          <Steps labelPlacement="vertical" size="small" current={current} status={order.status === 'COMPLETED' ? 'finish' : 'process'} items={st.map((s) => ({ title: s.title }))} responsive />
+          <Steps className="g-track-steps" labelPlacement="vertical" size="small" current={current} status={order.status === 'COMPLETED' ? 'finish' : 'process'} items={st.map((s) => ({ title: s.title }))} responsive />
         </div>
       )}
 
@@ -149,7 +149,7 @@ export function OrderTrackingPage() {
         )}
       </div>
 
-      {completed && (
+      {(completed || invoice) && (
         <div className="g-panel">
           <h3>Hóa đơn điện tử</h3>
           {invoice ? (
