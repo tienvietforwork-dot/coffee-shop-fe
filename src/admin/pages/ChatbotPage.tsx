@@ -77,7 +77,7 @@ function Conversations({ params }: { params: { from: string; to: string } }) {
       <Table<ConversationSummary> rowKey="sessionCode" size="small" loading={isLoading} dataSource={data} scroll={{ x: 900 }}
         onRow={(c) => ({ onClick: () => setOpen(c), style: { cursor: 'pointer' } })}
         columns={[
-          { title: 'Lần cuối', dataIndex: 'lastAt', render: dateTime, width: 140 },
+          { title: 'Lần cuối', dataIndex: 'lastAt', render: (v: string) => <span style={{ whiteSpace: 'nowrap' }}>{dateTime(v)}</span>, width: 150 },
           { title: 'Khách', render: (_, c) => c.customerName ?? <span className="a-muted">Khách vãng lai</span> },
           { title: 'Câu hỏi đầu', dataIndex: 'firstQuestion', ellipsis: true },
           { title: 'Số tin', render: (_, c) => c.userMessages + c.botMessages, align: 'center', width: 80 },
