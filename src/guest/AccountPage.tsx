@@ -195,6 +195,9 @@ export function AccountPage() {
                         <Input value={referralInfo.data.code} readOnly style={{ maxWidth: 240, fontWeight: 700, letterSpacing: 1 }} />
                         <Button onClick={() => { if (referralInfo.data?.code) navigator.clipboard?.writeText(referralInfo.data.code).then(() => message.success('Đã sao chép mã')).catch(() => message.info(`Mã giới thiệu: ${referralInfo.data?.code}`)) }}>Sao chép mã</Button>
                       </div>
+                      {!!referralInfo.data.alternativeCodes?.length && <Typography.Text type="secondary" style={{ display: 'block', marginTop: 8 }}>
+                        Mã giới thiệu cũ vẫn sử dụng được: {referralInfo.data.alternativeCodes.join(', ')}
+                      </Typography.Text>}
                     </div>
                     <Typography.Title level={5}>Bạn có mã của bạn bè?</Typography.Title>
                     <Form form={referralClaimForm} layout="inline" onFinish={(values: { code: string }) => claimReferral.mutate(values.code.trim())}>

@@ -277,7 +277,7 @@ export const crmApi = {
   referrals: () => crmClient.get<any[]>('/referrals/records').then((r) => r.data),
   reviewReferral: (id: number, approve: boolean, note?: string) => crmClient.patch(`/referrals/records/${id}`, { approve, note }).then((r) => r.data),
   referralReport: () => crmClient.get<any>('/referrals/report').then((r) => r.data),
-  customerReferralInfo: () => crmClient.get<{ active: boolean; code?: string; programName?: string; referrerRewardPoints?: number; referredRewardPoints?: number }>('/customer-portal/referrals/my-code').then((r) => r.data),
+  customerReferralInfo: () => crmClient.get<{ active: boolean; code?: string; alternativeCodes?: string[]; programName?: string; referrerRewardPoints?: number; referredRewardPoints?: number }>('/customer-portal/referrals/my-code').then((r) => r.data),
   claimReferralCode: (code: string) => crmClient.post('/customer-portal/referrals/claim', { code }).then((r) => r.data),
   myReferrals: () => crmClient.get<any[]>('/customer-portal/referrals/mine').then((r) => r.data),
 
