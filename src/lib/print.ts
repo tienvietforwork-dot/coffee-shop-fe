@@ -1,6 +1,7 @@
 import type { CashShift, Invoice, Order } from '@/api/types'
 import { ORDER_TYPE, date, dateTime, money, num, time } from '@/lib/format'
 import { vndInWords } from '@/lib/vnWords'
+import { orderNo } from '@/lib/orderInfo'
 
 const esc = (s?: string | number | null) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!))
 
@@ -37,6 +38,8 @@ const RECEIPT_STYLE = `
   td.r, th.r { white-space: nowrap; padding-left: 6px; }
   .pay { font-size: 14px; font-weight: bold; }
   .flag { text-align: center; font-weight: bold; border: 1px solid #000; padding: 2px; margin: 4px 0; }
+  .no { font-size: 30px; font-weight: 800; line-height: 1.1; }
+  .big-no { text-align: center; font-size: 64px; font-weight: 900; line-height: 1; margin: 4px 0; }
 `
 
 /** prints through a hidden frame (the browser can save it as PDF) */
@@ -103,6 +106,7 @@ export function printInvoice(i: Invoice) {
     <h1>${title}</h1>
     <div class="c i sm">(Khởi tạo từ máy tính tiền)</div>
     <div class="c sm">Ngày: ${esc(dateTime(i.issuedAt ?? i.createdAt))}</div>
+    ${i.dailyNo != null ? `<div class="c"><span class="sm">Số thứ tự</span> <span class="no">${esc(i.dailyNo)}</span></div>` : ""}
     ${i.status === 'REPLACED' ? '<div class="flag">ĐÃ BỊ THAY THẾ</div>' : ''}
     <div class="hr"></div>
     ${kv('Ký hiệu:', i.series, true)}${kv('Số HĐ:', i.invoiceNo, true)}
@@ -182,11 +186,37 @@ export function printCupLabels(o: Order) {
   const labels = o.items.flatMap((i) => Array.from({ length: i.quantity }, () => {
     cup += 1
     return `<div class="tem">
-      <div class="top"><span>${esc(SHOP)}</span><b>${esc(o.orderCode)}</b><b>${cup}/${total}</b></div>
+      <div class="top"><span>${esc(SHOP)}</span><b>Số ${esc(orderNo(o))}</b><b>${cup}/${total}</b></div>
       <div class="name">${esc(i.coffeeName)}</div>
       ${i.note ? `<div class="note">${esc(i.note)}</div>` : ''}
       <div class="bottom"><span>${esc(where)} · ${esc(when)}</span><span>${esc(o.customerName ?? '')}</span></div>
     </div>`
   }))
   printHtml(`tem-${o.orderCode}`, labels.join(''), LABEL_STYLE)
+}
+
+/**
+ * Phiếu số thứ tự (giấy 80mm) phát cho khách sau khi order tại quầy: số to để gọi khách, kèm món, tổng tiền,
+ * đã / chưa thanh toán. Số = số thứ tự trong ngày của đơn (đơn đầu ngày = 1).
+ */
+export function printOrderSlip(o: Order) {
+  const where = o.orderType === 'DINE_IN' && o.tableNo ? `Bàn ${o.tableNo}` : ORDER_TYPE[o.orderType]
+  const rows = o.items.map((i) => `<tr><td>${esc(i.quantity)}× ${esc(i.coffeeName)}${i.note ? `<div class="sm i">${esc(i.note)}</div>` : ''}</td>
+      <td class="r">${esc(num(i.lineTotal))}</td></tr>`).join('')
+  printHtml(`so-${orderNo(o)}-${o.orderCode}`, `
+    <div class="c"><div class="shop">${esc(SHOP)}</div></div>
+    <div class="hr"></div>
+    <div class="c b">SỐ THỨ TỰ</div>
+    <div class="big-no">${esc(orderNo(o))}</div>
+    <div class="c sm">${esc(where)} · ${esc(dateTime(o.orderedAt))}</div>
+    <div class="c sm">Mã đơn: ${esc(o.orderCode)}</div>
+    ${o.customerName ? `<div class="c sm">Khách: ${esc(o.customerName)}</div>` : ''}
+    <div class="hr"></div>
+    <table><tbody>${rows}</tbody></table>
+    <div class="hr"></div>
+    ${o.discountAmount ? `<div class="kv"><span>Giảm giá</span><span>-${esc(money(o.discountAmount))}</span></div>` : ''}
+    <div class="kv pay"><span>Tổng</span><span>${esc(money(o.totalAmount))}</span></div>
+    <div class="c b">${o.paid ? 'ĐÃ THANH TOÁN' : 'CHƯA THANH TOÁN'}</div>
+    <div class="hr"></div>
+    <div class="c sm">Vui lòng chờ gọi số ${esc(orderNo(o))}. Cảm ơn quý khách!</div>`, RECEIPT_STYLE)
 }
