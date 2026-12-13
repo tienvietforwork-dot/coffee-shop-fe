@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { App, Button, Card, Checkbox, Col, Form, Input, InputNumber, Modal, Row, Select, Space, Table, Tag, Typography } from 'antd'
+import { App, Button, Card, Form, Input, InputNumber, Modal, Select, Space, Table, Tag, Typography } from 'antd'
 import { upsellApi, type UpsellPayload, type UpsellRule, type UpsellType } from '@/api/upsell'
 import { merchandisingApi } from '@/api/merchandising'
 import { coreApi } from '@/api/core'
@@ -11,13 +11,9 @@ type ProductUpsellForm = {
   anchorCoffeeId?: number
   upgradeCoffeeId?: number
   priority?: number
-  minCartAmount?: number
-  experienceNote?: string
-  experienceConfirmed?: boolean
 }
 
 const type: UpsellType = 'PREMIUM_VERSION'
-const money = (value: number) => Number(value || 0).toLocaleString('vi-VN') + 'đ'
 
 export function UpsellProductsSection() {
   const { message } = App.useApp()
@@ -26,18 +22,23 @@ export function UpsellProductsSection() {
   const [edit, setEdit] = useState<UpsellRule | null>(null)
   const [open, setOpen] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [ruleSearch, setRuleSearch] = useState('')
+  const [ruleStatusFilter, setRuleStatusFilter] = useState('ALL')
   const list = useQuery({ queryKey: ['upsell-product-rules'], queryFn: upsellApi.rules })
   const menu = useQuery({ queryKey: ['upsell-menu'], queryFn: merchandisingApi.placementOverview })
   const recipes = useQuery({ queryKey: ['upsell-active-recipes'], queryFn: coreApi.activeRecipes })
-  const allCoffees = menu.data?.coffees || []
+  const allCoffees = (menu.data?.coffees || []).filter(coffee => coffee.categoryType === 'DRINK')
   const isSellable = (coffee: typeof allCoffees[number]) => coffee.status === 'AVAILABLE' && !coffee.autoSoldOut
   const coffees = allCoffees.filter(isSellable)
   const activeRecipeCoffeeIds = new Set((recipes.data || []).map(recipe => recipe.coffeeId))
   const anchorId = Form.useWatch('anchorCoffeeId', form)
-  const anchor = coffees.find(c => c.id === anchorId)
+  const duplicateTargetIds = new Set((list.data || [])
+    .filter(rule => rule.anchorCoffeeId === anchorId && rule.id !== edit?.id)
+    .map(rule => rule.upgradeCoffeeId))
   const targetOptions = coffees
-    .filter(c => c.id !== anchorId && activeRecipeCoffeeIds.has(c.id) && (!anchor || Number(c.price) > Number(anchor.price)))
-    .map(c => ({ value: c.id, label: c.name + ' (' + money(c.price) + ')' }))
+    .filter(c => c.id !== anchorId && activeRecipeCoffeeIds.has(c.id)
+      && ((edit !== null && edit.anchorCoffeeId === anchorId && c.id === edit.upgradeCoffeeId) || !duplicateTargetIds.has(c.id)))
+    .map(c => ({ value: c.id, label: c.name }))
 
   function start(rule: UpsellRule | null) {
     setEdit(rule)
@@ -47,13 +48,8 @@ export function UpsellProductsSection() {
       anchorCoffeeId: rule.anchorCoffeeId,
       upgradeCoffeeId: rule.upgradeCoffeeId,
       priority: rule.priority,
-      minCartAmount: Number(rule.minCartAmount),
-      experienceNote: rule.experienceNote || '',
-      experienceConfirmed: false,
     } : {
       priority: 100,
-      minCartAmount: 0,
-      experienceConfirmed: false,
     })
     setOpen(true)
   }
@@ -62,42 +58,43 @@ export function UpsellProductsSection() {
     try {
       const values = await form.validateFields()
       const base = coffees.find(c => c.id === values.anchorCoffeeId)
-      const upgrade = coffees.find(c => c.id === values.upgradeCoffeeId)
-      if (!base || !upgrade || !isSellable(base) || !isSellable(upgrade) || !activeRecipeCoffeeIds.has(upgrade.id)) {
-        message.error('Món gốc và món nâng cấp phải đang bán, còn hàng; món nâng cấp cần có công thức đang áp dụng')
+      const suggestion = coffees.find(c => c.id === values.upgradeCoffeeId)
+      if (!base || !suggestion || !isSellable(base) || !isSellable(suggestion) || !activeRecipeCoffeeIds.has(suggestion.id)) {
+        message.error('Sản phẩm đang xem và sản phẩm gợi ý phải đang bán, còn hàng; sản phẩm gợi ý cần có công thức đang áp dụng')
         return
       }
-      if (base.id === upgrade.id || Number(upgrade.price) <= Number(base.price)) {
-        message.error('Món nâng cấp phải là món khác và có giá cao hơn')
+      if (base.id === suggestion.id) {
+        message.error('Sản phẩm gợi ý phải khác sản phẩm khách đang xem')
         return
       }
-      if (values.experienceConfirmed !== true) {
-        message.error('Hãy xác nhận hai món có cùng gu trải nghiệm')
+      const duplicate = (list.data || []).find(rule => rule.id !== edit?.id
+        && rule.anchorCoffeeId === base.id
+        && rule.upgradeCoffeeId === suggestion.id
+        && rule.upgradeType === type)
+      if (duplicate) {
+        message.error('Cặp sản phẩm này đã có quy tắc gợi ý. Hãy sửa quy tắc hiện có hoặc chọn sản phẩm khác.')
         return
       }
       setSaving(true)
       await upsellApi.registerVariant({
         baseCoffeeId: base.id,
-        variantCoffeeId: upgrade.id,
+        variantCoffeeId: suggestion.id,
         upgradeType: type,
-        recipeConfirmed: true,
-        experienceConfirmed: true,
-        experienceNote: (values.experienceNote || '').trim(),
       })
       const payload: UpsellPayload = {
-        name: (values.name || '').trim() || ('Nâng cấp ' + base.name + ' → ' + upgrade.name),
+        name: (values.name || '').trim() || ('Gợi ý ' + base.name + ' → ' + suggestion.name),
         anchorCoffeeId: base.id,
-        upgradeCoffeeId: upgrade.id,
+        upgradeCoffeeId: suggestion.id,
         upgradeType: type,
         priority: values.priority ?? 100,
-        minCartAmount: values.minCartAmount ?? 0,
+        minCartAmount: 0,
         startsAt: null,
         endsAt: null,
       }
       if (edit) await upsellApi.update(edit.id, payload)
       else await upsellApi.create(payload)
       setOpen(false)
-      message.success(edit ? 'Đã cập nhật quy tắc nâng cấp' : 'Đã lưu nháp. Hãy kích hoạt để hiển thị cho khách.')
+      message.success(edit ? 'Đã cập nhật gợi ý sản phẩm' : 'Đã lưu nháp. Bấm Kích hoạt để hiển thị gợi ý cho khách.')
       await qc.invalidateQueries({ queryKey: ['upsell-product-rules'] })
     } catch (e) {
       if (e && typeof e === 'object' && 'errorFields' in e) return
@@ -118,20 +115,28 @@ export function UpsellProductsSection() {
   }
 
   const columns = [
-    { title: 'Món gốc', dataIndex: 'anchorName', key: 'anchor' },
-    { title: 'Món nâng cấp', dataIndex: 'upgradeName', key: 'upgrade' },
-    { title: 'Chênh lệch', key: 'difference', render: (_: unknown, r: UpsellRule) => '+' + money(Number(r.upgradePrice) - Number(r.basePrice)) },
-    { title: 'Vì sao cùng gu', dataIndex: 'experienceNote', key: 'experience', render: (v?: string | null) => v || 'Cần bổ sung ghi chú' },
+    { title: 'Sản phẩm khách đang xem', dataIndex: 'anchorName', key: 'anchor' },
+    { title: 'Sản phẩm gợi ý', dataIndex: 'upgradeName', key: 'upgrade' },
     { title: 'Ưu tiên', dataIndex: 'priority', key: 'priority' },
-    { title: 'Trạng thái', dataIndex: 'status', key: 'status', render: (v: string) => <Tag color={v === 'ACTIVE' ? 'green' : v === 'DRAFT' ? 'default' : 'orange'}>{v}</Tag> },
+    { title: 'Trạng thái', dataIndex: 'status', key: 'status', render: (v: string, r: UpsellRule) => {
+      const duplicate = (list.data || []).some(other => other.id !== r.id
+        && other.anchorCoffeeId === r.anchorCoffeeId
+        && other.upgradeCoffeeId === r.upgradeCoffeeId
+        && other.upgradeType === r.upgradeType)
+      return <Space wrap>
+        <Tag color={v === 'ACTIVE' ? 'green' : v === 'DRAFT' ? 'default' : 'orange'}>{v === 'ACTIVE' ? 'ĐANG BẬT' : v === 'DRAFT' ? 'BẢN NHÁP' : 'TẠM DỪNG'}</Tag>
+        <Tag color={r.visibleNow === undefined ? 'default' : r.visibleNow ? 'blue' : 'orange'}>{r.visibleNow === undefined ? 'Chưa xác định' : r.visibleNow ? 'Đang hiển thị' : 'Chưa hiển thị'}</Tag>
+        {duplicate && <Tag color="red">Trùng cặp</Tag>}
+      </Space>
+    } },
     {
       title: 'Thao tác', key: 'actions', render: (_: unknown, r: UpsellRule) => <Space wrap>
-        <Button size="small" disabled={r.status === 'ACTIVE'} onClick={() => start(r)}>Sửa</Button>
+        <Button size="small" title={r.status === 'ACTIVE' ? 'Tạm dừng quy tắc trước khi sửa' : undefined} disabled={r.status === 'ACTIVE'} onClick={() => start(r)}>Sửa</Button>
         <Button size="small" onClick={() => action(() => r.status === 'ACTIVE' ? upsellApi.pause(r.id) : upsellApi.activate(r.id))}>
           {r.status === 'ACTIVE' ? 'Tạm dừng' : 'Kích hoạt'}
         </Button>
-        <Button size="small" danger disabled={r.status === 'ACTIVE'} onClick={() => Modal.confirm({
-          title: 'Xóa quy tắc nâng cấp này?',
+        <Button size="small" title={r.status === 'ACTIVE' ? 'Tạm dừng quy tắc trước khi xóa' : undefined} danger disabled={r.status === 'ACTIVE'} onClick={() => Modal.confirm({
+          title: 'Xóa gợi ý sản phẩm này?',
           content: r.anchorName + ' → ' + r.upgradeName,
           okType: 'danger',
           onOk: () => action(() => upsellApi.remove(r.id)),
@@ -143,24 +148,38 @@ export function UpsellProductsSection() {
   return <>
     <Card
       style={{ marginTop: 16 }}
-      title="Gợi ý nâng cấp sang một món cà phê khác"
+      title="Sản phẩm gợi ý cho khách hàng"
       extra={<Button type="primary" onClick={() => start(null)}>+ Tạo gợi ý</Button>}
     >
       <Typography.Paragraph type="secondary">
-        Chọn món khác có giá cao hơn và cùng trải nghiệm vị. Ví dụ: Americano → Cold Brew truyền thống giữ gu cà phê đen không sữa, nhưng đổi sang cách ủ lạnh và hậu vị chocolate.
+        Chọn sản phẩm khách đang xem và sản phẩm sẽ được giới thiệu trong cửa sổ chi tiết. Mỗi cặp sản phẩm chỉ tạo một quy tắc gợi ý.
+      </Typography.Paragraph>
+      <Typography.Paragraph type="secondary" style={{ marginTop: -8 }}>
+        “Đang hiển thị” được tính theo danh sách khách nhận được lúc này: quy tắc đang bật, còn trong thời gian áp dụng, hai món còn bán và liên kết/công thức gợi ý còn hiệu lực. Gợi ý chỉ xuất hiện khi khách mở chi tiết sản phẩm gốc.
       </Typography.Paragraph>
       {recipes.isError && <Typography.Paragraph type="danger">Không tải được danh sách công thức đang áp dụng. Hãy thử tải lại trang trước khi tạo quy tắc.</Typography.Paragraph>}
+      <Space wrap style={{ display: 'flex', marginBottom: 12 }}>
+        <Input.Search allowClear value={ruleSearch} onChange={e => setRuleSearch(e.target.value)} placeholder="Tìm theo tên quy tắc hoặc sản phẩm" style={{ width: 340 }} />
+        <Select value={ruleStatusFilter} onChange={setRuleStatusFilter} style={{ width: 170 }} options={[
+          { value: 'ALL', label: 'Mọi trạng thái' }, { value: 'DRAFT', label: 'Bản nháp' }, { value: 'ACTIVE', label: 'Đang hoạt động' }, { value: 'PAUSED', label: 'Tạm dừng' },
+        ]} />
+      </Space>
       <Table<UpsellRule>
         rowKey="id"
         loading={list.isLoading || menu.isLoading || recipes.isLoading}
-        dataSource={(list.data || []).filter(r => r.upgradeType === 'PREMIUM_VERSION')}
+        dataSource={(list.data || []).filter(r => {
+          const query = ruleSearch.trim().toLocaleLowerCase()
+          const searchable = `${r.name} ${r.anchorName} ${r.upgradeName}`.toLocaleLowerCase()
+          return r.upgradeType === 'PREMIUM_VERSION' && (!query || searchable.includes(query))
+            && (ruleStatusFilter === 'ALL' || r.status === ruleStatusFilter)
+        })}
         columns={columns}
         scroll={{ x: 960 }}
         pagination={{ pageSize: 8 }}
       />
     </Card>
     <Modal
-      title={edit ? 'Sửa gợi ý nâng cấp' : 'Tạo gợi ý nâng cấp'}
+      title={edit ? 'Sửa gợi ý sản phẩm' : 'Tạo gợi ý sản phẩm'}
       open={open}
       onCancel={() => setOpen(false)}
       onOk={save}
@@ -170,43 +189,20 @@ export function UpsellProductsSection() {
       width={620}
     >
       <Form form={form} layout="vertical">
-        <Form.Item name="name" label="Tên quy tắc">
-          <Input maxLength={150} placeholder="Tự tạo theo tên hai món nếu để trống" />
+        <Form.Item name="name" label="Tên gợi ý">
+          <Input maxLength={150} placeholder="Tự tạo theo tên hai sản phẩm nếu để trống" />
         </Form.Item>
-        <Form.Item name="anchorCoffeeId" label="Món khách đang chọn" rules={[{ required: true, message: 'Chọn món gốc' }]}>
-          <Select showSearch optionFilterProp="label" options={coffees.map(c => ({ value: c.id, label: c.name + ' (' + money(c.price) + ')' }))} onChange={() => form.setFieldValue('upgradeCoffeeId', undefined)} />
+        <Form.Item name="anchorCoffeeId" label="Sản phẩm khách đang xem" rules={[{ required: true, message: 'Chọn sản phẩm khách đang xem' }]}>
+          <Select showSearch optionFilterProp="label" options={coffees.map(c => ({ value: c.id, label: c.name }))} onChange={() => form.setFieldValue('upgradeCoffeeId', undefined)} />
         </Form.Item>
-        <Form.Item name="upgradeCoffeeId" label="Món nâng cấp (giá cao hơn, có công thức)" rules={[{ required: true, message: 'Chọn món nâng cấp có công thức đang áp dụng' }]}>
+        <Form.Item name="upgradeCoffeeId" label="Sản phẩm gợi ý" rules={[{ required: true, message: 'Chọn sản phẩm gợi ý có công thức đang áp dụng' }]}>
           <Select showSearch optionFilterProp="label" loading={recipes.isLoading} disabled={recipes.isError} options={targetOptions} />
         </Form.Item>
         <Typography.Paragraph type="secondary" style={{ marginTop: -16 }}>
-          Chỉ hiển thị món đang bán và còn hàng. Món nâng cấp cần có công thức đang áp dụng và giá cao hơn món gốc.
+          Sản phẩm đang xem cần đang bán và còn hàng; sản phẩm gợi ý cần có công thức đang áp dụng.
         </Typography.Paragraph>
-        <Row gutter={16}>
-          <Col span={12}><Form.Item name="priority" label="Ưu tiên" rules={[{ required: true }]}><InputNumber min={0} max={10000} style={{ width: '100%' }} /></Form.Item></Col>
-          <Col span={12}><Form.Item name="minCartAmount" label="Giỏ tối thiểu (đ)" rules={[{ required: true }]}><InputNumber min={0} style={{ width: '100%' }} /></Form.Item></Col>
-        </Row>
-        <Form.Item
-          name="experienceNote"
-          label="Điểm chung về trải nghiệm vị"
-          rules={[
-            { required: true, message: 'Mô tả lý do hai món hợp cùng một gu' },
-            { min: 12, max: 500, message: 'Nhập từ 12 đến 500 ký tự' },
-          ]}
-        >
-          <Input.TextArea
-            rows={3}
-            maxLength={500}
-            showCount
-            placeholder="Ví dụ: Cùng gu cà phê đen, không sữa; cold brew ủ lạnh cho hậu vị chocolate và cảm giác êm dịu."
-          />
-        </Form.Item>
-        <Form.Item
-          name="experienceConfirmed"
-          valuePropName="checked"
-          rules={[{ validator: (_, value) => value ? Promise.resolve() : Promise.reject(new Error('Cần xác nhận cặp món phù hợp')) }]}
-        >
-          <Checkbox>Xác nhận món nâng cấp là SKU khác, có công thức riêng, giá cao hơn và cùng gu trải nghiệm với món gốc.</Checkbox>
+        <Form.Item name="priority" label="Ưu tiên" rules={[{ required: true }]}>
+          <InputNumber min={0} max={10000} precision={0} style={{ width: '100%' }} />
         </Form.Item>
       </Form>
       <Typography.Text type="secondary">Quy tắc được lưu ở trạng thái nháp. Sau khi lưu, bấm Kích hoạt để khách nhìn thấy gợi ý.</Typography.Text>

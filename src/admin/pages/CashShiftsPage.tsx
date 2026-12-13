@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Alert, Button, Card, Col, DatePicker, Descriptions, Form, Input, InputNumber, Modal, Radio, Row, Space, Statistic, Table, Tag } from 'antd'
-import { PrinterOutlined } from '@ant-design/icons'
+import { PrinterOutlined, SearchOutlined } from '@ant-design/icons'
+import { matches } from '@/lib/search'
 import dayjs, { type Dayjs } from 'dayjs'
 import { coreApi } from '@/api/core'
 import type { CashShift } from '@/api/types'
@@ -25,6 +26,10 @@ export function CashShiftsPage() {
   const [range, setRange] = useState<[Dayjs, Dayjs]>([dayjs().subtract(7, 'day'), dayjs()])
   const params = { from: range[0].format('YYYY-MM-DD'), to: range[1].format('YYYY-MM-DD') }
   const { data: history = [] } = useQuery({ queryKey: ['cash-shifts', params], queryFn: () => coreApi.cashShifts(params) })
+  const [keyword, setKeyword] = useState('')
+  const [onlyDiff, setOnlyDiff] = useState(false)
+  const historyRows = history.filter((s) => (!onlyDiff || (s.difference != null && s.difference !== 0))
+    && matches(keyword, s.code, s.staffName, s.differenceReason))
   const keys = [['cash-shift'], ['cash-shifts'], ['cash-shift-suggested']]
   const open = useAction(coreApi.openShift, keys, 'Đã mở ca')
   const move = useAction(coreApi.shiftMovement, keys, 'Đã ghi')
@@ -73,8 +78,16 @@ export function CashShiftsPage() {
         </Card>
       )}
 
-      <Card title="Lịch sử ca" extra={<DatePicker.RangePicker value={range} onChange={(v) => v && setRange([v[0]!, v[1]!])} format="DD/MM/YYYY" allowClear={false} />}>
-        <Table<CashShift> rowKey="id" size="small" dataSource={history} scroll={{ x: 1000 }}
+      <Card title="Lịch sử ca" extra={(
+        <Space wrap>
+          <Input allowClear prefix={<SearchOutlined />} placeholder="Mã ca, thu ngân, lý do chênh" style={{ width: 220 }}
+            value={keyword} onChange={(e) => setKeyword(e.target.value)} />
+          <Radio.Group optionType="button" value={onlyDiff} onChange={(e) => setOnlyDiff(e.target.value)}
+            options={[{ value: false, label: 'Tất cả' }, { value: true, label: 'Có chênh lệch' }]} />
+          <DatePicker.RangePicker value={range} onChange={(v) => v && setRange([v[0]!, v[1]!])} format="DD/MM/YYYY" allowClear={false} />
+        </Space>
+      )}>
+        <Table<CashShift> rowKey="id" size="small" dataSource={historyRows} scroll={{ x: 1000 }}
           columns={[
             { title: 'Ca', render: (_, s) => <><b>{s.code}</b>{s.open && <Tag color="green" style={{ marginLeft: 6 }}>Đang mở</Tag>}</> },
             { title: 'Thu ngân', dataIndex: 'staffName' },

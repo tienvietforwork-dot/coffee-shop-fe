@@ -35,7 +35,7 @@ export interface BundleItem {
 export interface Bundle {
   id: number; name: string; description?: string | null; imageId?: number | null; imageUrl?: string | null; bundlePrice: number
   standalonePrice: number; savingAmount: number; startsAt?: string | null; endsAt?: string | null
-  status: BundleStatus; availableNow: boolean; items: BundleItem[]
+  status: BundleStatus; scheduleConfigured?: boolean; schedulePublished?: boolean; availableNow: boolean; items: BundleItem[]
 }
 export interface BundleAnalytics {
   bundleId: number; bundleName: string; from?: string; to?: string

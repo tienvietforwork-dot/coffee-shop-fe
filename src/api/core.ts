@@ -3,9 +3,9 @@ import type {
   Category, Coffee, CoffeeStatus, CustomerLookup, Dashboard, DeliveryAddress, DiningTable, Incident,
   IncidentSeverity, IncidentType, IncidentVoucherOption, Material,
   Order, OrderChannel, OrderStatus, OrderStatusChange, OrderType, Payment, PaymentMethod, PriceQuote, Recipe, Shipment, ShipmentStatus,
-  Staff, TableStatus, User, WorkStatus,
+  Staff, TableBoard, TableStatus, User, WorkStatus,
   CashShift, WorkShift, ShiftAssignment, Timesheet, AuditLog, PaymentTransaction, DeliverySettings, DeliveryArea, ShipmentEvent, ShipperStat, RoutePlan, ScheduleRow, Subscription, SubscriptionPayload, SubscriptionStatus,
-  Invoice, InvoiceBuyer, InvoiceSettings, NotificationTemplate, NotificationMessage,
+  Invoice, InvoiceBuyer, InvoiceSettings, NotificationTemplate, NotificationMessage, TableStats,
 } from './types'
 
 const get = <T,>(url: string, params?: object) => apiClient.get<T>(url, { params }).then((r) => r.data)
@@ -40,13 +40,15 @@ export interface StaffPayload {
   fullName: string; position?: string; phone: string; email?: string; hireDate?: string
   workStatus?: WorkStatus
 }
-export interface TablePayload { tableNo: string; area?: string; capacity?: number; status?: TableStatus }
+export interface TablePayload { tableNo: string; floor?: string; area?: string; capacity?: number; status?: TableStatus }
 export interface UserPayload {
   username: string; password?: string; fullName?: string; email?: string; phone?: string; active?: boolean
   roles: User['roles']; staffId?: number; customerId?: number
 }
 export interface CounterOrderPayload {
   items: { coffeeId: number; quantity: number; note?: string }[]
+  /** combos (product_bundles) */
+  bundles?: { bundleId: number; quantity: number }[]
   orderType: OrderType
   tableId?: number
   customerName?: string
@@ -76,6 +78,8 @@ export const coreApi = {
   createCoffee: (b: CoffeePayload) => post<Coffee>('/coffees', b),
   updateCoffee: (id: number, b: CoffeePayload) => put<Coffee>(`/coffees/${id}`, b),
   setCoffeeStatus: (id: number, status: CoffeeStatus) => patch<Coffee>(`/coffees/${id}/status`, { status }),
+  /** Xóa mềm (del_flag): món biến khỏi thực đơn, đơn cũ vẫn giữ tên món. */
+  deleteCoffee: (id: number) => del(`/coffees/${id}`),
   activeRecipes: () => get<Recipe[]>('/recipes'),
   recipes: (coffeeId: number) => get<Recipe[]>(`/coffees/${coffeeId}/recipes`),
   createRecipe: (coffeeId: number, b: RecipePayload) => post<Recipe>(`/coffees/${coffeeId}/recipes`, b),
@@ -117,10 +121,10 @@ export const coreApi = {
   requeryTransaction: (id: number) => post<PaymentTransaction>(`/payment-transactions/${id}/requery`),
   reconcileTransaction: (id: number, note?: string) => post<PaymentTransaction>(`/payment-transactions/${id}/reconcile`, { note }),
 
-  auditLogs: (p: { from: string; to: string; username?: string; module?: string; failed?: boolean; keyword?: string; page?: number; size?: number }) =>
+  auditLogs: (p: { from: string; to: string; username?: string; module?: string; failed?: boolean; keyword?: string; entityId?: string; page?: number; size?: number }) =>
     get<{ items: AuditLog[]; total: number }>('/audit-logs', p),
   auditFilters: () => get<{ usernames: string[]; modules: string[] }>('/audit-logs/filters'),
-  auditExcel: (p: { from: string; to: string; username?: string; module?: string; failed?: boolean; keyword?: string }) => download('/audit-logs/export.xlsx', p),
+  auditExcel: (p: { from: string; to: string; username?: string; module?: string; failed?: boolean; keyword?: string; entityId?: string }) => download('/audit-logs/export.xlsx', p),
 
   staff: () => get<Staff[]>('/staff'),
   createStaff: (b: StaffPayload) => post<Staff>('/staff', b),
@@ -128,10 +132,16 @@ export const coreApi = {
   deleteStaff: (id: number) => del(`/staff/${id}`),
 
   tables: () => get<DiningTable[]>('/tables'),
+  tableStats: (p: { from: string; to: string }) => get<TableStats>('/tables/stats', p),
   createTable: (b: TablePayload) => post<DiningTable>('/tables', b),
   updateTable: (id: number, b: TablePayload) => put<DiningTable>(`/tables/${id}`, b),
   regenerateQr: (id: number) => post<DiningTable>(`/tables/${id}/regenerate-qr`),
   deleteTable: (id: number) => del(`/tables/${id}`),
+  tableBoard: () => get<TableBoard[]>('/tables/board'),
+  tableOrders: (id: number) => get<Order[]>(`/tables/${id}/orders`),
+  checkoutTable: (id: number, paymentMethod: PaymentMethod) => post<Order[]>(`/tables/${id}/checkout`, { paymentMethod }),
+  tableByQr: (qr: string) => get<TableBoard>(`/tables/qr/${encodeURIComponent(qr)}`),
+  setTableStatus: (id: number, status: TableStatus) => post<TableBoard>(`/tables/${id}/status`, { status }),
 
   users: () => get<User[]>('/users'),
   createUser: (b: UserPayload) => post<User>('/users', b),
@@ -141,7 +151,7 @@ export const coreApi = {
   orders: (p: { status?: OrderStatus; channel?: OrderChannel; from?: string; to?: string }) => get<Order[]>('/orders', p),
   order: (id: number) => get<Order>(`/orders/${id}`),
   orderHistory: (id: number) => get<OrderStatusChange[]>(`/orders/${id}/history`),
-  quote: (b: { items: { coffeeId: number; quantity: number }[]; orderType: OrderType; customerPhone?: string; voucherCode?: string; deliveryAddress?: string }) =>
+  quote: (b: { items: { coffeeId: number; quantity: number }[]; bundles?: { bundleId: number; quantity: number }[]; orderType: OrderType; customerPhone?: string; voucherCode?: string; deliveryAddress?: string }) =>
     post<PriceQuote>('/orders/quote', b),
   createOrder: (b: CounterOrderPayload) => post<Order>('/orders', b),
   confirm: (id: number) => post<Order>(`/orders/${id}/confirm`),
@@ -162,7 +172,7 @@ export const coreApi = {
     post<Incident>(`/orders/${orderId}/incidents`, b),
   incidents: () => get<Incident[]>('/incidents'),
   incidentVoucherOptions: () => get<IncidentVoucherOption[]>('/incidents/voucher-options'),
-  resolveIncident: (id: number, b: { resolution: string; voucherId?: number; voucherCount?: number; voucherValidDays?: number }) =>
+  resolveIncident: (id: number, b: { resolution: string; voucherId?: number; voucherCount?: number }) =>
     post<Incident>(`/incidents/${id}/resolve`, b),
 
   shipments: () => get<Shipment[]>('/shipments'),

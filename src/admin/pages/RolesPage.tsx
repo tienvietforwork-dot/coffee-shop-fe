@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Alert, Button, Card, Checkbox, Space, Table, Tag } from 'antd'
-import { SaveOutlined, UndoOutlined } from '@ant-design/icons'
+import { Alert, Button, Card, Checkbox, Input, Space, Table, Tag } from 'antd'
+import { SaveOutlined, SearchOutlined, UndoOutlined } from '@ant-design/icons'
+import { matches } from '@/lib/search'
 import { authApi } from '@/api/auth'
 import type { PermissionInfo } from '@/api/types'
 import { P, ROLE_LABEL } from '@/lib/perm'
@@ -34,15 +35,17 @@ export function RolesPage() {
   const toggle = (id: number, code: string, on: boolean) =>
     setDraft((s) => { const n = new Set(s[id]); if (on) n.add(code); else n.delete(code); return { ...s, [id]: n } })
 
+  const [keyword, setKeyword] = useState('')
   const rows = useMemo(() => {
     const out: (PermissionInfo & { groupHead?: string })[] = []
     let last = ''
     for (const p of perms) {
+      if (!matches(keyword, p.name, p.code, p.path, p.description, MODULE[p.module])) continue
       out.push(p.module !== last ? { ...p, groupHead: MODULE[p.module] ?? p.module } : p)
       last = p.module
     }
     return out
-  }, [perms])
+  }, [perms, keyword])
 
   return (
     <>
@@ -50,6 +53,8 @@ export function RolesPage() {
       <Alert type="info" showIcon style={{ marginBottom: 12 }}
         message="Quyền có hiệu lực ngay với tài khoản đang đăng nhập trên app-core. Các app CRM / Khuyến mãi / Thống kê đọc quyền từ token, nên cần đăng nhập lại." />
       <Card>
+        <Input allowClear prefix={<SearchOutlined />} placeholder="Tìm quyền: tên màn, mã, đường dẫn, nhóm" style={{ maxWidth: 320, marginBottom: 12 }}
+          value={keyword} onChange={(e) => setKeyword(e.target.value)} />
         <Table
           rowKey="code"
           size="small"

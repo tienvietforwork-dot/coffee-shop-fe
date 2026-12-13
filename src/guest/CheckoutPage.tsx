@@ -115,9 +115,10 @@ export function CheckoutPage() {
     )
   }
 
-  const submit = (v: { customerPhone?: string; pickupTime?: Dayjs; paymentMethod: PaymentMethod; note?: string }) => {
+  const submit = (v: { customerPhone?: string; customerEmail?: string; pickupTime?: Dayjs; paymentMethod: PaymentMethod; note?: string }) => {
     const delivery = orderType === 'DELIVERY' && pick ? pick : undefined
     store.setContact(delivery ? delivery.recipientName : store.name ?? '', v.customerPhone || delivery?.recipientPhone || '')
+    store.setEmail(v.customerEmail?.trim() ?? '')
     checkout.mutate({
       sessionCode: cart.sessionCode,
       orderType,
@@ -132,6 +133,7 @@ export function CheckoutPage() {
       paymentMethod: v.paymentMethod,
       voucherCode: quote.data?.voucherMessage ? undefined : appliedVoucher,
       note: v.note || undefined,
+      customerEmail: v.customerEmail?.trim() || undefined,
     })
   }
 
@@ -161,6 +163,7 @@ export function CheckoutPage() {
           className="g-panel"
           initialValues={{
             customerPhone: isCustomer ? authUser?.phone ?? authUser?.username : store.phone,
+            customerEmail: (isCustomer ? authUser?.email : undefined) ?? store.email,
             paymentMethod: 'CASH',
           }}
           onFinish={submit}
@@ -177,10 +180,15 @@ export function CheckoutPage() {
           </div>
           {belowMin && <div className="g-muted" style={{ marginTop: 6 }}>Giao hàng cho đơn từ {money(minDelivery!)}</div>}
 
-          <h3>2. Tích điểm</h3>
+          <h3>2. Liên hệ & tích điểm</h3>
           <Form.Item name="customerPhone" label="Số điện thoại tích điểm"
             rules={[{ pattern: /^0\d{9,10}$/, message: 'Số điện thoại không hợp lệ' }]}>
             <Input placeholder="09xx xxx xxx" inputMode="tel" disabled={isCustomer} />
+          </Form.Item>
+          <Form.Item name="customerEmail" label="Email nhận thông báo đơn (không bắt buộc)"
+            extra="Quán gửi email khi đơn được xác nhận, sẵn sàng, đang giao, hoàn tất hoặc bị hủy"
+            rules={[{ type: 'email', message: 'Email không hợp lệ' }, { max: 100 }]}>
+            <Input placeholder="ban@email.com" inputMode="email" autoComplete="email" />
           </Form.Item>
 
           {orderType === 'DELIVERY' && (
