@@ -38,6 +38,7 @@ export function MaterialsPage() {
       <Table rowKey="id" loading={isLoading} dataSource={rows} pagination={{ pageSize: 20, hideOnSinglePage: true }}
         columns={[
           { title: 'Tên', dataIndex: 'name', sorter: (a, b) => a.name.localeCompare(b.name) },
+          { title: 'Giá vốn / đơn vị', width: 170, align: 'right', render: (_, m) => m.unitCost == null ? <Tag>Chưa nhập</Tag> : <>{num(m.unitCost)}đ / {m.unit}</> },
           {
             title: 'Số lượng', width: 190, align: 'right', sorter: (a, b) => a.quantity - b.quantity,
             render: (_, m) => (
@@ -60,12 +61,15 @@ export function MaterialsPage() {
           },
         ]} />
       <Modal open={!!edit} title={edit?.id ? 'Sửa nguyên liệu' : 'Thêm nguyên liệu'} footer={null} onCancel={() => setEdit(null)} destroyOnHidden>
-        <Form layout="vertical" initialValues={{ name: edit?.name, unit: edit?.unit, quantity: edit?.quantity ?? 0 }}
+        <Form layout="vertical" initialValues={{ name: edit?.name, unit: edit?.unit, quantity: edit?.quantity ?? 0, unitCost: edit?.unitCost }}
           onFinish={(v: MaterialPayload) => save.mutate({ ...v, id: edit?.id }, { onSuccess: () => setEdit(null) })}>
           <Form.Item name="name" label="Tên" rules={[{ required: true }]}><Input maxLength={100} /></Form.Item>
           <Form.Item name="unit" label="Đơn vị tính" rules={[{ required: true }]}><Select options={UNITS.map((u) => ({ value: u, label: u }))} /></Form.Item>
           <Form.Item name="quantity" label="Số lượng hiện có" rules={[{ required: true }]}>
             <InputNumber min={0} step={1} style={{ width: '100%' }} />
+          </Form.Item>
+          <Form.Item name="unitCost" label="Giá vốn cho mỗi đơn vị" extra="Dùng tính lợi nhuận gộp combo; nhập đồng trên mỗi g, ml, quả, gói...">
+            <InputNumber min={0} precision={2} step={100} addonAfter="đ" style={{ width: '100%' }} />
           </Form.Item>
           <Button type="primary" htmlType="submit" block loading={save.isPending}>Lưu</Button>
         </Form>

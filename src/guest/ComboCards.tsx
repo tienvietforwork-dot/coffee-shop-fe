@@ -22,6 +22,7 @@ export function BundleCard({ bundle: b, onOpen }: { bundle: Bundle; onOpen: () =
             <span className="g-price-old">Giá lẻ {money(b.standalonePrice)}</span>
             <span className="g-price-now">{money(b.bundlePrice)}</span>
             {b.savingAmount > 0 && <span className="merch-saving">Tiết kiệm {money(b.savingAmount)} · {discount}%</span>}
+            {b.perCustomerLimit != null && <small className="merch-saving">Tối đa {b.perCustomerLimit} combo / khách</small>}
           </div>
           <button type="button" className="g-add" aria-label={`Xem combo ${b.name}`} onClick={(e) => { e.stopPropagation(); onOpen() }}><PlusOutlined /></button>
         </div>
@@ -59,6 +60,7 @@ export function BundleModal({ bundle, onClose }: { bundle: Bundle | null; onClos
             <div><span>Giá mua lẻ</span><del>{money(bundle.standalonePrice)}</del></div>
             <div><span>Giá combo</span><strong>{money(bundle.bundlePrice)}</strong></div>
             {bundle.savingAmount > 0 && <p className="merch-saving">Tiết kiệm {money(bundle.savingAmount)} ({bundle.standalonePrice > 0 ? Math.round(bundle.savingAmount / bundle.standalonePrice * 100) : 0}%) mỗi combo</p>}
+            {bundle.perCustomerLimit != null && <p className="merch-saving">Giới hạn {bundle.perCustomerLimit} combo cho mỗi khách hàng. Số lượng còn được kiểm tra lại khi đặt hàng.</p>}
             <small>Với {quantity} combo: mua lẻ {money(bundle.standalonePrice * quantity)} · giá combo {money(bundle.bundlePrice * quantity)} · tiết kiệm {money(Math.max(0, bundle.savingAmount * quantity))}</small>
           </div>
           <div className="g-modal-foot">

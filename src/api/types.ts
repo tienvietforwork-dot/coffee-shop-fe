@@ -175,6 +175,8 @@ export interface Material {
   unit: string
   /** số lượng hiện có */
   quantity: number
+  /** Giá vốn cho một đơn vị nguyên liệu (đồng/g, ml, quả, ...), null khi chưa khai báo. */
+  unitCost?: number | null
   /** số ly pha được ít nhất trong các món dùng nguyên liệu này */
   cupsLeft?: number | null
   /** coffees whose active recipe uses this material (quantity per cup) */

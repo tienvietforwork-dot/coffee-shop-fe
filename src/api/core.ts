@@ -34,7 +34,7 @@ export interface RecipePayload {
   steps: string[]
 }
 export interface MaterialPayload {
-  name: string; unit: string; quantity?: number
+  name: string; unit: string; quantity?: number; unitCost?: number
 }
 export interface StaffPayload {
   fullName: string; position?: string; phone: string; email?: string; hireDate?: string

@@ -17,6 +17,7 @@ import { VoucherPicker } from './VoucherPicker'
 import { useGuestStore } from '@/store/guestStore'
 import { useAuthStore } from '@/store/authStore'
 import { itemPromo } from '@/lib/itemPromo'
+import { recommendationVisitorId } from '@/api/recommendation'
 
 const PAYMENTS: { value: PaymentMethod; title: string; desc: string }[] = [
   { value: 'CASH', title: 'Tiền mặt', desc: 'Thanh toán khi nhận đồ uống' },
@@ -82,6 +83,7 @@ export function CheckoutPage() {
     mutationFn: publicApi.checkout,
     onSuccess: (order) => {
       store.addOrder(order.orderCode)
+      store.clearRecommendationAttributions()
       store.setCart(null)
       store.setVoucher(null)
       navigate(`/order/${order.orderCode}`, { replace: true })
@@ -134,6 +136,13 @@ export function CheckoutPage() {
       voucherCode: quote.data?.voucherMessage ? undefined : appliedVoucher,
       note: v.note || undefined,
       customerEmail: v.customerEmail?.trim() || undefined,
+      recommendationAttributions: (store.recommendationAttributions ?? [])
+        .filter(item => item.cartCode === cart.sessionCode && cart.items.some(line => line.coffeeId === item.coffeeId))
+        .map(({ ruleId, coffeeId, impressionId }) => ({ ruleId, coffeeId, impressionId })),
+      recommendationVisitorId: recommendationVisitorId(),
+      placementAttributions: (store.placementAttributions ?? [])
+        .filter(item => item.cartCode === cart.sessionCode && cart.items.some(line => line.coffeeId === item.coffeeId))
+        .map(({ placementId, coffeeId, impressionId }) => ({ placementId, coffeeId, impressionId })),
     })
   }
 

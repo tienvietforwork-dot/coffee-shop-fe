@@ -15,6 +15,7 @@ import {
   type BundleItemPayload,
 } from '@/api/merchandising'
 import { ImageUpload, type ImageValue } from '../components/ImageUpload'
+import { MerchandisingHistoryButton } from '../components/MerchandisingHistoryButton'
 import { imageSrc, money } from '@/lib/format'
 
 type BundleForm = {
@@ -22,6 +23,8 @@ type BundleForm = {
   description?: string
   image?: ImageValue
   bundlePrice?: number
+  salesLimit?: number | null
+  perCustomerLimit?: number | null
   items: { coffeeId?: number; quantity?: number }[]
 }
 
@@ -86,7 +89,8 @@ export function ProductBundlesPage() {
   }, [data])
   const customerVisibilityReason = (bundle: Bundle) => {
     if (bundle.status === 'DRAFT') return 'Bản nháp'
-    if (bundle.status === 'PAUSED') return 'Đang tạm dừng'
+    if (bundle.status === 'PAUSED') return bundle.statusReason || 'Đang tạm dừng'
+    if (bundle.salesLimitReached) return 'Đã đạt giới hạn bán'
     if (bundle.scheduleConfigured) {
       if (!bundle.schedulePublished) return 'Lịch chưa công bố'
       if (!bundle.availableNow) return 'Ngoài khung lịch hiện tại'
@@ -134,6 +138,24 @@ export function ProductBundlesPage() {
   })
   const run = (fn: () => Promise<unknown>) => pending.mutate(fn)
 
+  const showAnalytics = async (bundle: Bundle) => {
+    try {
+      const report = await merchandisingApi.bundleAnalytics(bundle.id)
+      Modal.info({
+        title: `Hiệu quả combo · ${bundle.name}`,
+        width: 560,
+        content: <div>
+          <p>Đã bán: <strong>{report.estimatedSoldQuantity}</strong> combo</p>
+          <p>Doanh thu: <strong>{money(Number(report.estimatedRevenue))}</strong></p>
+          <p>Giá vốn nguyên liệu: <strong>{report.profitAvailable ? money(Number(report.estimatedCost)) : 'Chưa đủ dữ liệu'}</strong></p>
+          <p>Lợi nhuận gộp: <strong>{report.profitAvailable ? money(Number(report.estimatedGrossProfit)) : 'Chưa đủ dữ liệu giá vốn'}</strong></p>
+            <p>Độ phủ giá vốn: {Number(report.costCoveragePercent || 0).toFixed(0)}%</p>
+          <Typography.Text type="secondary">Lợi nhuận dùng giá vốn nguyên liệu từ snapshot tại thời điểm đơn hoàn tất; chưa gồm chi phí vận hành.</Typography.Text>
+        </div>,
+      })
+    } catch (error) { message.error(errorMessage(error)) }
+  }
+
   const open = (bundle?: Bundle) => {
     setEditing(bundle ?? null)
     setPriceNeedsReentry(false)
@@ -146,9 +168,11 @@ export function ProductBundlesPage() {
       description: bundle.description ?? '',
       image: bundle.imageUrl ? { id: bundle.imageId ?? undefined, url: bundle.imageUrl } : undefined,
       bundlePrice: bundle.bundlePrice,
+      salesLimit: bundle.salesLimit ?? null,
+      perCustomerLimit: bundle.perCustomerLimit ?? null,
       items,
     } : {
-      name: '', description: '', image: undefined, bundlePrice: undefined, items,
+      name: '', description: '', image: undefined, bundlePrice: undefined, salesLimit: null, perCustomerLimit: null, items,
     })
     setDialog(true)
   }
@@ -199,6 +223,8 @@ export function ProductBundlesPage() {
         imageId: value.image?.id,
         imageUrl: value.image?.id ? undefined : value.image?.url?.trim() || undefined,
         bundlePrice: Number(value.bundlePrice),
+        salesLimit: value.salesLimit == null ? null : Number(value.salesLimit),
+        perCustomerLimit: value.perCustomerLimit == null ? null : Number(value.perCustomerLimit),
         status: editing?.status ?? 'DRAFT',
         items: items.map((item, index): BundleItemPayload => ({
           coffeeId: Number(item.coffeeId),
@@ -277,7 +303,7 @@ export function ProductBundlesPage() {
         const matchesSearch = !query || bundle.name.toLocaleLowerCase().includes(query)
           || bundle.items.some(item => item.coffee.name.toLocaleLowerCase().includes(query))
         return matchesSearch && (bundleStatus === 'ALL' || bundle.status === bundleStatus)
-      })} scroll={{ x: 1280 }} pagination={{ pageSize: 10 }} columns={[
+      })} scroll={{ x: 1370 }} pagination={{ pageSize: 10 }} columns={[
         {
           title: 'Combo', dataIndex: 'name', render: (name: string, bundle: Bundle) => <Space>
             <Avatar shape="square" size={48} src={imageSrc(bundle.imageUrl)}>🎁</Avatar>
@@ -309,6 +335,15 @@ export function ProductBundlesPage() {
           </Typography.Text>,
         },
         {
+          title: 'Đã bán / giới hạn', width: 145, render: (_: unknown, bundle: Bundle) => bundle.salesLimit == null
+            ? <Typography.Text type="secondary">{bundle.soldQuantity ?? 0} · Không giới hạn</Typography.Text>
+            : <Space direction="vertical" size={0}>
+              <Typography.Text>{bundle.soldQuantity ?? 0} / {bundle.salesLimit}</Typography.Text>
+              <Typography.Text type="secondary">Còn {bundle.remainingQuantity ?? 0}</Typography.Text>
+            </Space>,
+        },
+        { title: 'Giới hạn / khách', width: 115, dataIndex: 'perCustomerLimit', render: (v: number | null) => v == null ? 'Không giới hạn' : `${v} combo` },
+        {
           title: 'Trạng thái', render: (_: unknown, bundle: Bundle) => <Space direction="vertical" size={4}>
             <Tag color={bundle.status === 'ACTIVE' ? 'green' : bundle.status === 'PAUSED' ? 'orange' : 'default'}>
               {bundle.status === 'ACTIVE' ? 'ĐANG BÁN' : bundle.status === 'PAUSED' ? 'TẠM DỪNG' : 'BẢN NHÁP'}
@@ -319,8 +354,9 @@ export function ProductBundlesPage() {
           </Space>,
         },
         {
-          title: 'Thao tác', width: 330, render: (_: unknown, bundle: Bundle) => <Space wrap>
-            <Button size="small" onClick={() => navigate('/admin/merchandising-analytics')}>Báo cáo</Button>
+          title: 'Thao tác', width: 410, render: (_: unknown, bundle: Bundle) => <Space wrap>
+            <Button size="small" onClick={() => void showAnalytics(bundle)}>Báo cáo</Button>
+            <MerchandisingHistoryButton type="BUNDLE" id={bundle.id} title={bundle.name} />
             <Button size="small" title={bundle.status === 'ACTIVE' ? 'Tạm dừng combo trước khi sửa' : undefined} onClick={() => open(bundle)} disabled={bundle.status === 'ACTIVE'}>Sửa combo</Button>
             {bundle.status !== 'ACTIVE'
               ? <Button size="small" type="primary" loading={pending.isPending} onClick={() => run(() => merchandisingApi.activateBundle(bundle.id))}>Kích hoạt</Button>
@@ -426,6 +462,14 @@ export function ProductBundlesPage() {
             : Promise.resolve() },
         ]}>
           <InputNumber min={1} precision={0} style={{ width: '100%' }} placeholder="Nhập giá khách sẽ trả" />
+        </Form.Item>
+
+        <Form.Item name="salesLimit" label="Giới hạn số combo được bán" extra="Để trống nếu không giới hạn. Hệ thống khóa lượt đặt cuối để tránh bán vượt số lượng.">
+          <InputNumber min={1} precision={0} style={{ width: '100%' }} placeholder="Không giới hạn" />
+        </Form.Item>
+
+        <Form.Item name="perCustomerLimit" label="Giới hạn mua trên mỗi khách hàng" extra="Để trống nếu không giới hạn. Khách được xác định theo tài khoản hoặc số điện thoại khi đặt hàng.">
+          <InputNumber min={1} precision={0} style={{ width: '100%' }} placeholder="Không giới hạn" />
         </Form.Item>
 
         <Alert type="info" showIcon message="Lịch bán được quản lý chung tại Lịch trưng bày" description="Sau khi lưu combo, mở Lịch trưng bày để đặt khung giờ/ngày áp dụng. Combo không có lịch riêng trong biểu mẫu này." />
