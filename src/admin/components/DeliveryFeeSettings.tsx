@@ -35,6 +35,7 @@ export function DeliveryFeeSettings() {
 
 type ShopForm = {
   shopAddress: string; hours?: [Dayjs, Dayjs]; freeShipThreshold?: number; minOrderAmount?: number; freeShipGroupIds?: number[]
+  noShowLimit?: number
 }
 
 function ShopCard() {
@@ -49,12 +50,17 @@ function ShopCard() {
         onFinish={(v) => save.mutate({
           shopAddress: v.shopAddress, freeShipThreshold: v.freeShipThreshold, minOrderAmount: v.minOrderAmount,
           openTime: v.hours?.[0]?.format('HH:mm'), closeTime: v.hours?.[1]?.format('HH:mm'), freeShipGroupIds: v.freeShipGroupIds ?? [],
+          noShowLimit: v.noShowLimit ?? 0,
         })}>
         <Form.Item name="shopAddress" label="Địa chỉ quán (điểm xuất phát của người giao)" rules={[vnAddressRule('quán')]}><VnAddressInput /></Form.Item>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0 12px' }}>
           <Form.Item name="hours" label="Giờ mở cửa"><TimePicker.RangePicker format="HH:mm" minuteStep={15} order={false} style={{ width: '100%' }} /></Form.Item>
           <Form.Item name="freeShipThreshold" label="Miễn phí ship từ"><MoneyInput /></Form.Item>
-          <Form.Item name="minOrderAmount" label="Đơn tối thiểu"><MoneyInput /></Form.Item>        </div>
+          <Form.Item name="minOrderAmount" label="Đơn tối thiểu"><MoneyInput /></Form.Item>
+          <Form.Item name="noShowLimit" label="Bắt trả trước khi khách bùng từ" tooltip="Khách đã bùng (không nhận / không trả tiền) từ số đơn này trở lên thì đặt online / quét QR phải thanh toán online trước. 0 = tắt">
+            <InputNumber min={0} max={99} addonAfter="đơn" style={{ width: '100%' }} />
+          </Form.Item>
+        </div>
         <Form.Item name="freeShipGroupIds" label="Nhóm khách được miễn phí giao hàng (nhóm khách CRM)"
           extra={data.groups?.length ? 'Khách thuộc một trong các nhóm này luôn được miễn phí ship' : 'Chưa có nhóm khách nào — tạo ở CRM → Nhóm khách hàng'}>
           <Select mode="multiple" allowClear placeholder="VD: Thân thiết, VIP"
