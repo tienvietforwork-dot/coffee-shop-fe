@@ -39,6 +39,9 @@ export const publicApi = {
     note?: string
     /** nhận thông báo đơn qua email */
     customerEmail?: string
+    recommendationVisitorId?: string
+    recommendationAttributions?: { ruleId: number; coffeeId: number; impressionId: string }[]
+    placementAttributions?: { placementId: number; coffeeId: number; impressionId: string }[]
   }) => apiClient.post<Order>('/public/checkout', body).then((r) => r.data),
 
   order: (code: string) => apiClient.get<Order>(`/public/orders/${code}`).then((r) => r.data),

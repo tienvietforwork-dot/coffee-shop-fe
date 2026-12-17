@@ -34,7 +34,7 @@ export interface RecipePayload {
   steps: string[]
 }
 export interface MaterialPayload {
-  name: string; unit: string; expiryWarningDays?: number
+  name: string; unit: string; expiryWarningDays?: number; unitCost?: number
 }
 export interface MaterialPackagePayload { name: string; size: number }
 /** nhập kho: mỗi dòng thành 1 lô */
