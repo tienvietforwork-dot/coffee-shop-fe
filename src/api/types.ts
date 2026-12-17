@@ -216,6 +216,8 @@ export interface Material {
   unit: string
   /** số lượng hiện có = tổng còn lại các lô */
   quantity: number
+  /** Giá vốn cho một đơn vị nguyên liệu (đồng/g, ml, quả, ...), null khi chưa khai báo. */
+  unitCost?: number | null
   /** lô còn hạn ≤ số ngày này thì cảnh báo */
   expiryWarningDays: number
   consumingBatchId?: number | null
