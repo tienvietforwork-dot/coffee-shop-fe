@@ -47,8 +47,30 @@ const ACTIVE_COLS =['PENDING', 'CONFIRMED', 'PREPARING', 'READY', 'DELIVERING'] 
  * giao hàng, ca thu ngân, nhân viên trong ca, cảnh báo cần xử lý. Cập nhật realtime khi có đơn mới / đổi trạng thái.
  */
 export function DashboardPage() {
-  const { data } = useQuery({ queryKey: ['dashboard'], queryFn: coreApi.dashboard, refetchInterval: 60000 })
-  if (!data) return <PageHeader title="Tổng quan vận hành" subtitle={dayjs().format('dddd, DD/MM/YYYY')} />
+  const { data: response } = useQuery({ queryKey: ['dashboard'], queryFn: coreApi.dashboard, refetchInterval: 60000 })
+  if (!response) return <PageHeader title="Tổng quan vận hành" subtitle={dayjs().format('dddd, DD/MM/YYYY')} />
+  // Support older app-core dashboard DTOs as well as the expanded dashboard contract.
+  // This prevents an absent `hours` field from crashing the entire admin route after login.
+  const data = {
+    ...response,
+    today: response.today ?? {
+      orders: response.todayOrders ?? 0, completed: 0, cancelled: 0,
+      revenue: response.todayRevenue ?? 0, avgOrderValue: 0,
+    },
+    yesterday: response.yesterday ?? { orders: 0, completed: 0, cancelled: 0, revenue: 0, avgOrderValue: 0 },
+    channels: response.channels ?? [],
+    activeByStatus: response.activeByStatus ?? {},
+    hours: response.hours ?? [],
+    lateOrders: response.lateOrders ?? [],
+    tables: response.tables ?? { total: 0, occupied: 0 },
+    delivery: response.delivery ?? { waiting: 0, delivering: response.activeOrders ?? 0, deliveredToday: 0 },
+    cashShift: response.cashShift ?? null,
+    staffing: response.staffing ?? { scheduled: 0, working: 0, late: 0, absent: 0, workingNames: [] },
+    alerts: response.alerts ?? { soldOutCoffees: [], openIncidents: 0, refundPending: 0, failedNotifications: 0, failedInvoices: 0 },
+    topCoffeesToday: response.topCoffeesToday ?? [],
+    topCoffeesThisWeek: response.topCoffeesThisWeek ?? [],
+    generatedAt: response.generatedAt ?? new Date().toISOString(),
+  }
   const t = data.today
   const y = data.yesterday
   const maxHour = Math.max(1, ...data.hours.flatMap((h) => [h.today, h.yesterday]))

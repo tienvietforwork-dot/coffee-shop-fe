@@ -271,6 +271,11 @@ export const crmApi = {
       : crmClient.post(`/customers/${customerId}/addresses`, body).then((r) => r.data)
   },
   deleteCustomerAddress: (customerId: number, addressId: number) => crmClient.delete(`/customers/${customerId}/addresses/${addressId}`),
+  retentionPolicy: () => crmClient.get<any>('/customers/retention/policy').then((r) => r.data),
+  saveRetentionPolicy: (body: { enabled: boolean; retentionDays: number }) => crmClient.put('/customers/retention/policy', body).then((r) => r.data),
+  retentionPreview: () => crmClient.get<any>('/customers/retention/preview').then((r) => r.data),
+  retentionRuns: () => crmClient.get<any[]>('/customers/retention/runs').then((r) => r.data),
+  runRetention: () => crmClient.post('/customers/retention/run').then((r) => r.data),
 
   referralProgram: () => crmClient.get<any>('/referrals/program').then((r) => r.data),
   saveReferralProgram: (body: { name: string; active: boolean; referrerRewardPoints: number; referredRewardPoints: number }) => crmClient.put('/referrals/program', body).then((r) => r.data),

@@ -57,6 +57,7 @@ const GROUPS: { label: string; icon: ReactNode; items: Entry[] }[] = [
       { key: '/admin/crm/groups', icon: <ClusterOutlined />, label: 'Nhóm khách hàng', perm: P.CRM_GROUPS },
       { key: '/admin/crm/insights', icon: <BarChartOutlined />, label: 'Phân tích khách hàng', perm: P.CRM_INSIGHTS },
       { key: '/admin/crm/referrals', icon: <GiftOutlined />, label: 'Giới thiệu khách hàng', perm: P.CRM_GROUPS },
+      { key: '/admin/crm/campaigns', icon: <MessageOutlined />, label: 'Chiến dịch chăm sóc', perm: P.CRM_GROUPS },
     ],
   },
   {

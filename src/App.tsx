@@ -51,6 +51,7 @@ const FeedbacksPage = lazy(() => import('@/admin/pages/crm/FeedbacksPage').then(
 const GroupsPage = lazy(() => import('@/admin/pages/crm/GroupsPage').then((m) => ({ default: m.GroupsPage })))
 const InsightsPage = lazy(() => import('@/admin/pages/crm/InsightsPage').then((m) => ({ default: m.InsightsPage })))
 const ReferralsPage = lazy(() => import('@/admin/pages/crm/ReferralsPage').then((m) => ({ default: m.ReferralsPage })))
+const CampaignsPage = lazy(() => import('@/admin/pages/crm/CampaignsPage').then((m) => ({ default: m.CampaignsPage })))
 const MerchandisingAnalyticsPage = lazy(() => import('@/admin/pages/MerchandisingAnalyticsPage').then(m => ({ default: m.MerchandisingAnalyticsPage })))
 const MerchandisingSchedulePage = lazy(() => import('@/admin/pages/MerchandisingSchedulePage').then(m => ({ default: m.MerchandisingSchedulePage })))
 const ProductPlacementPage = lazy(() => import('@/admin/pages/ProductPlacementPage').then((m) => ({ default: m.ProductPlacementPage })))
@@ -186,6 +187,7 @@ export default function App() {
                   <Route path="/admin/crm/groups" element={<Guard perm="crm.groups"><GroupsPage /></Guard>} />
                   <Route path="/admin/crm/insights" element={<Guard perm="crm.insights"><InsightsPage /></Guard>} />
                   <Route path="/admin/crm/referrals" element={<Guard perm="crm.groups"><ReferralsPage /></Guard>} />
+                  <Route path="/admin/crm/campaigns" element={<Guard perm="crm.groups"><CampaignsPage /></Guard>} />
                   <Route path="/admin/promotions" element={<Guard perm="promotions"><PromotionsPage /></Guard>} />
                   <Route path="/admin/vouchers" element={<Guard perm="vouchers"><VouchersPage /></Guard>} />
                   <Route path="/admin/vouchers/voucher-templates" element={<Guard perm="vouchers"><VouchersPage /></Guard>} />
