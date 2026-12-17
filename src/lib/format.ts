@@ -24,6 +24,7 @@ export const ORDER_STATUS: Record<OrderStatus, Label> = {
   COMPLETED: L('Hoàn tất', 'green'),
   REJECTED: L('Bị từ chối', 'red'),
   CANCELLED: L('Đã hủy', 'default'),
+  NO_SHOW: L('Khách bùng', 'volcano'),
 }
 export const ORDER_TYPE: Record<OrderType, string> = { DINE_IN: 'Tại bàn', TAKE_AWAY: 'Mang về', DELIVERY: 'Giao hàng' }
 export const ORDER_CHANNEL: Record<OrderChannel, Label> = {

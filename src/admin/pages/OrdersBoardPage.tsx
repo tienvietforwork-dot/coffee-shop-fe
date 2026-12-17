@@ -13,7 +13,7 @@ import { StatusTag } from '../components/StatusTag'
 import { OrderActions } from '../components/OrderActions'
 import { OrderDetailDrawer } from '../components/OrderDetailDrawer'
 import { matches } from '@/lib/search'
-import { customerText, itemCodes, receiveText, totalDiscount } from '@/lib/orderInfo'
+import { customerText, itemCodes, orderNo, receiveText, totalDiscount } from '@/lib/orderInfo'
 
 /**
  * Xác nhận đơn → CONFIRMED. Đơn hẹn giờ chưa tới giờ phải pha (giờ hẹn − pha − chạy xe) nằm ở "Hẹn giao", tới giờ thì
@@ -52,7 +52,7 @@ export function OrdersBoardPage() {
     queryFn: () => coreApi.orders(params),
     refetchInterval: 30000,
   })
-  const orders = useMemo(() => allOrders.filter((o) => matches(keyword, o.orderCode, o.customerName, o.customerPhone,
+  const orders = useMemo(() => allOrders.filter((o) => matches(keyword, o.dailyNo != null ? String(o.dailyNo) : undefined, o.orderCode, o.customerName, o.customerPhone,
     o.shipment?.recipientName, o.shipment?.recipientPhone, o.tableNo)), [allOrders, keyword])
   // lần giao sắp tới của gói định kỳ (đơn chưa tự tạo) trong khoảng ngày đang xem
   const days = useMemo(() => {
@@ -145,9 +145,10 @@ export function OrdersBoardPage() {
           onRow={(o) => ({ onClick: () => setOpenId(o.id), style: { cursor: 'pointer' } })}
           scroll={{ x: 1250 }}
           columns={[
+            { title: 'Số', width: 70, align: 'center', sorter: (a, b) => (a.dailyNo ?? 0) - (b.dailyNo ?? 0), render: (_, o) => <span className="a-prio a-prio-sm">{orderNo(o)}</span> },
             {
               title: 'Ưu tiên', width: 80, align: 'center', render: (_, o) => rank.get(`o${o.id}`)
-                ? <span className="a-prio a-prio-sm">{rank.get(`o${o.id}`)}</span> : <span className="a-muted">—</span>,
+                ? <span className="a-prio-rank">{rank.get(`o${o.id}`)}</span> : <span className="a-muted">—</span>,
             },
             { title: 'Mã đơn', dataIndex: 'orderCode', width: 150 },
             { title: 'Thời gian', dataIndex: 'orderedAt', render: dateTime, width: 130 },
@@ -176,8 +177,8 @@ function Ticket({ o, col, no, onOpen, onDone }: { o: Order; col: Col; no?: numbe
   return (
     <div className={`a-ticket ${o.status === 'PENDING' ? 'is-new' : ''}`} onClick={onOpen}>
       <div className="a-ticket-head">
-        {no != null && <span className="a-prio" title="Thứ tự ưu tiên">{no}</span>}
-        <b>{o.orderCode.slice(-4)}</b>
+        <span className="a-prio" title={`Số thứ tự trong ngày · ${o.orderCode}`}>{orderNo(o)}</span>
+        {no != null && <span className="a-prio-rank" title="Thứ tự ưu tiên (theo giờ phải bắt đầu pha)">ƯT {no}</span>}
         <Tag color={ORDER_CHANNEL[o.channel].color} bordered={false}>{ORDER_CHANNEL[o.channel].text}</Tag>
         {fromSubscription(o) && <Tag color="purple" bordered={false}>Gói</Tag>}
         <span className="a-muted">{time(o.orderedAt)}</span>
@@ -214,7 +215,7 @@ function RunCard({ run, no, onClick }: { run: ScheduleRow; no?: number; onClick:
   return (
     <div className="a-ticket" style={{ borderStyle: 'dashed', background: '#fdfaf6' }} onClick={onClick}>
       <div className="a-ticket-head">
-        {no != null && <span className="a-prio" title="Thứ tự ưu tiên">{no}</span>}
+        {no != null && <span className="a-prio-rank" title="Thứ tự ưu tiên (theo giờ phải bắt đầu pha)">ƯT {no}</span>}
         <b>{run.subscriptionCode}</b>
         <Tag color="purple" bordered={false}>Gói định kỳ</Tag>
       </div>

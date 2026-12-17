@@ -25,6 +25,7 @@ import { RealtimeProvider } from '@/admin/RealtimeProvider'
 const DashboardPage = lazy(() => import('@/admin/pages/DashboardPage').then((m) => ({ default: m.DashboardPage })))
 const OrdersBoardPage = lazy(() => import('@/admin/pages/OrdersBoardPage').then((m) => ({ default: m.OrdersBoardPage })))
 const PosPage = lazy(() => import('@/admin/pages/PosPage').then((m) => ({ default: m.PosPage })))
+const CustomerDisplayPage = lazy(() => import('@/admin/CustomerDisplayPage').then((m) => ({ default: m.CustomerDisplayPage })))
 const ShipmentsPage = lazy(() => import('@/admin/pages/ShipmentsPage').then((m) => ({ default: m.ShipmentsPage })))
 const MyDeliveriesPage = lazy(() => import('@/admin/pages/MyDeliveriesPage').then((m) => ({ default: m.MyDeliveriesPage })))
 const SubscriptionsPage = lazy(() => import('@/admin/pages/SubscriptionsPage').then((m) => ({ default: m.SubscriptionsPage })))
@@ -149,6 +150,8 @@ export default function App() {
 
               {/* Admin system */}
               <Route path="/admin/login" element={<LoginPage />} />
+              {/* màn hình khách ở quầy: nhận hóa đơn từ màn order tại quầy trên cùng trình duyệt */}
+              <Route path="/customer-display" element={<Suspense fallback={null}><CustomerDisplayPage /></Suspense>} />
               <Route element={<RequireAdmin />}>
                 <Route element={<RealtimeProvider><AdminLayout /></RealtimeProvider>}>
                   <Route element={<Suspense fallback={<div className="a-center"><Spin /></div>}><Outlet /></Suspense>}>

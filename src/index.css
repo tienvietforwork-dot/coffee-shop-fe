@@ -764,6 +764,17 @@ img {
 /* khuyến mãi tạm dừng */
 .promotions-table .ant-table-tbody > tr.promotion-row-paused > td { background-color: #fff1b8 !important; }
 .promotions-table .ant-table-tbody > tr.promotion-row-paused:hover > td { background-color: #ffe58f !important; }
+/* Nhật ký thao tác hồ sơ CRM */
+.crm-audit-wrap { overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); }
+.crm-audit-wrap .ant-table-thead > tr > th { background: #faf6f0; color: var(--roast); font-weight: 700; }
+.crm-audit-wrap .ant-table-tbody > tr > td { padding-top: 12px; padding-bottom: 12px; }
+.crm-audit-operation { display: flex; min-width: 230px; flex-direction: column; align-items: flex-start; gap: 4px; }
+.crm-audit-tag { margin: 0; border: 0; border-radius: 999px; padding: 3px 10px; font-weight: 650; }
+.crm-audit-success { background: #eaf4eb; color: #356a3e; }
+.crm-audit-warning { background: #fff3df; color: #8b5b17; }
+.crm-audit-default { background: #f0ede9; color: #6b625b; }
+.crm-audit-processing { background: #f2e9dc; color: var(--roast); }
+.crm-audit-detail { padding-left: 2px; color: var(--muted); font-size: 12px; line-height: 1.5; }
 .promotion-items-table .ant-table-cell { padding-inline: 20px !important; }
 .promotion-form-layout { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
 .promotion-coffee-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 12px; }
@@ -966,3 +977,4 @@ img {
   .upsell-suggestion-photo { width: 60px; height: 68px; }
   .upsell-action-link { grid-column: 2; justify-self: start; padding: 5px 8px; }
 }
+

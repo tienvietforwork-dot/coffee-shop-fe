@@ -19,3 +19,6 @@ export const totalDiscount = (o: Order) => (o.itemDiscount ?? 0) + o.discountAmo
 
 /** Món kèm mã sản phẩm, gọn cho một ô bảng: "SP004 ×2, SP001 ×1". */
 export const itemCodes = (o: Order) => o.items.map((i) => `${i.coffeeCode ?? i.coffeeName} ×${i.quantity}`).join(', ')
+
+/** số gọi khách: số thứ tự trong ngày ("12"); đơn cũ chưa có số thì 4 ký tự cuối mã đơn */
+export const orderNo = (o: { dailyNo?: number | null; orderCode: string }) => (o.dailyNo != null ? String(o.dailyNo) : o.orderCode.slice(-4))

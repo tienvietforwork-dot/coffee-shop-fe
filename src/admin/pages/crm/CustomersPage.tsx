@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Alert, Button, Card, Checkbox, Col, DatePicker, Descriptions, Drawer, Form, Input, InputNumber, Modal, Popconfirm, Row, Select, Space, Statistic, Switch, Table, Tabs, Tag, Timeline, Tooltip, Typography } from 'antd'
+import { Alert, App, Avatar, Button, Card, Checkbox, Col, DatePicker, Descriptions, Drawer, Form, Input, InputNumber, Modal, Popconfirm, Row, Select, Space, Statistic, Switch, Table, Tabs, Tag, Timeline, Tooltip, Typography } from 'antd'
 import { PlusOutlined, MergeCellsOutlined, EditOutlined } from '@ant-design/icons'
 import dayjs, { type Dayjs } from 'dayjs'
 import { crmApi, type CustomerAddress, type CustomerSummary } from '@/api/crm'
@@ -24,7 +24,88 @@ const ORDER_STATUS_LABEL: Record<string, { label: string; color: string }> = {
   REFUNDED: { label: 'Đã hoàn tiền', color: 'default' },
 }
 
+const AUDIT_ACTION_LABEL: Record<string, string> = {
+  CUSTOMER_PROFILE_VIEW: 'Xem hồ sơ khách hàng',
+  CUSTOMER_LIST_VIEW: 'Xem danh sách khách hàng',
+  PROFILE_HISTORY_VIEW: 'Xem lịch sử hồ sơ',
+  PROFILE_CREATED: 'Tạo hồ sơ khách hàng',
+  PROFILE_UPDATED: 'Cập nhật hồ sơ khách hàng',
+  PROFILE_IMPORTED: 'Nhập hồ sơ từ tệp',
+  CUSTOMER_MERGED: 'Gộp hồ sơ khách hàng',
+  ADDRESS_CREATED: 'Thêm địa chỉ',
+  ADDRESS_UPDATED: 'Sửa địa chỉ',
+  ADDRESS_DELETED: 'Xóa địa chỉ',
+  REFERRAL_CLAIMED: 'Nhập mã giới thiệu',
+  REFERRAL_REWARDED: 'Xác nhận giới thiệu, cộng điểm',
+  REFERRAL_REJECTED: 'Từ chối lượt giới thiệu',
+  REFERRAL_REJECTED_AFTER_MERGE: 'Từ chối giới thiệu sau khi gộp hồ sơ',
+  CUSTOMER_EXPORT: 'Tải danh sách khách hàng',
+}
+
+const AUDIT_FIELD_LABEL: Record<string, string> = {
+  fullName: 'Họ tên', phone: 'Số điện thoại', email: 'Email',
+  dateOfBirth: 'Ngày sinh', gender: 'Giới tính', description: 'Ghi chú',
+}
+
+function auditDetails(value: unknown): Record<string, unknown> {
+  let parsed = value
+  if (parsed && typeof parsed === 'object' && 'value' in parsed && ('type' in parsed || 'null' in parsed)) {
+    const wrapper = parsed as { value?: unknown; null?: boolean }
+    parsed = wrapper.null ? {} : wrapper.value
+  }
+  if (typeof parsed === 'string') {
+    try { parsed = JSON.parse(parsed) } catch { return {} }
+  }
+  return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+    ? parsed as Record<string, unknown>
+    : {}
+}
+
+function auditDetailsLabel(action: string, raw: unknown) {
+  const details = auditDetails(raw)
+  const id = (key: string) => details[key] == null ? '' : ` #${String(details[key])}`
+  switch (action) {
+    case 'CUSTOMER_MERGED': {
+      const from = `“${String(details.mergedCustomerName ?? 'Hồ sơ nguồn')}”${id('mergedCustomerId')}`
+      const into = `“${String(details.primaryCustomerName ?? 'Hồ sơ chính')}”${id('primaryCustomerId')}`
+      return `${from} được gộp vào ${into}.`
+    }
+    case 'PROFILE_UPDATED': {
+      const before = details.before as Record<string, unknown> | undefined
+      const after = details.after as Record<string, unknown> | undefined
+      const changed = before && after
+        ? Object.keys(after).filter((field) => JSON.stringify(before[field]) !== JSON.stringify(after[field]))
+        : []
+      return changed.length ? `Đã sửa: ${changed.map((field) => AUDIT_FIELD_LABEL[field] ?? field).join(', ')}.` : ''
+    }
+    case 'PROFILE_IMPORTED': return details.row == null ? 'Đã thêm hồ sơ từ tệp CSV.' : `Dòng ${String(details.row)} trong tệp CSV.`
+    case 'CUSTOMER_LIST_VIEW': {
+      const query = String(details.query ?? '').trim()
+      const page = Number(details.page)
+      return [query ? `Tìm “${query}”` : '', Number.isFinite(page) && page >= 0 ? `trang ${page + 1}` : ''].filter(Boolean).join(' · ')
+    }
+    case 'ADDRESS_CREATED':
+    case 'ADDRESS_UPDATED':
+    case 'ADDRESS_DELETED': return `Địa chỉ${id('addressId')}.`
+    case 'REFERRAL_CLAIMED': return `Lượt giới thiệu${id('referralId')}.`
+    case 'REFERRAL_REWARDED': return `Lượt${id('referralId')} · +${String(details.referrerPoints ?? 0)} điểm người giới thiệu, +${String(details.referredPoints ?? 0)} điểm khách mới.`
+    case 'REFERRAL_REJECTED':
+    case 'REFERRAL_REJECTED_AFTER_MERGE': return `Lượt giới thiệu${id('referralId')}.`
+    case 'CUSTOMER_EXPORT': return details.groupId == null ? 'Tệp CSV.' : `Nhóm khách hàng #${String(details.groupId)} · CSV.`
+    default: return ''
+  }
+}
+
+function auditActorDisplay(actor: unknown) {
+  const account = String(actor ?? '').trim()
+  if (!account || account === 'system') return { label: 'Hệ thống', initials: 'HT', background: '#efe8df' }
+  if (account.toLowerCase() === 'admin') return { label: 'Quản lý cửa hàng', initials: 'QL', background: '#f3e3cc' }
+  if (/^0\d{9,10}$/.test(account)) return { label: `Khách hàng · ${account}`, initials: 'KH', background: '#e8f1ea' }
+  return { label: `Nhân viên · ${account}`, initials: 'NV', background: '#eeeaf7' }
+}
+
 export function CustomersPage() {
+  const { message } = App.useApp()
   const [q, setQ] = useState('')
   const [groupFilter, setGroupFilter] = useState<string>()
   const [orderFilter, setOrderFilter] = useState<number | null>(null)
@@ -102,7 +183,7 @@ export function CustomersPage() {
     return sameName && (samePhone || sameEmail)
   }
   const save = useAction(crmApi.saveCustomer, [['crm-customers']])
-  const merge = useAction((v: { keep: number; dup: number }) => crmApi.mergeCustomers(v.keep, v.dup), [['crm-customers']], 'Đã gộp hồ sơ')
+  const merge = useAction((v: { keep: number; dup: number }) => crmApi.mergeCustomers(v.keep, v.dup), [['crm-customers']], '')
 
   return (
     <>
@@ -220,13 +301,15 @@ export function CustomersPage() {
               </Row>}
       </Modal>
       <Modal open={!!mergeFor} title="Kiểm tra và gộp hồ sơ trùng" footer={null} onCancel={() => { setMergeFor(null); setMergeCandidateId(null); mergeForm.resetFields() }} destroyOnHidden>
-        <p>Chỉ gộp khi xác nhận đây là cùng một người. Đơn hàng, điểm, địa chỉ, tương tác và phản hồi của hồ sơ thứ hai sẽ chuyển vào hồ sơ đang giữ; hồ sơ thứ hai sẽ bị xóa mềm.</p>
+        <Alert type="info" showIcon style={{ marginBottom: 12 }} message="Hồ sơ chính được chọn tự động"
+          description="Nếu có tài khoản đang hoạt động, hệ thống giữ hồ sơ gắn với tài khoản được tạo gần nhất và ngừng các tài khoản hoạt động còn lại. Nếu không có tài khoản hoạt động, hồ sơ tạo gần nhất được giữ. Hồ sơ nguồn sẽ được xóa mềm." />
+        <p>Chỉ gộp khi xác nhận đây là cùng một người. Đơn hàng, điểm, địa chỉ, tương tác, phản hồi, khảo sát, gói giao định kỳ và các yêu cầu liên quan sẽ chuyển về hồ sơ chính. Mã giới thiệu cũ vẫn dùng được như mã thay thế.</p>
         <Form form={mergeForm} layout="vertical" onValuesChange={(changed, values) => {
           if (Object.hasOwn(changed, 'dup')) {
             setMergeCandidateId(values.dup ?? null)
             mergeForm.setFieldValue('confirm', false)
           }
-        }} onFinish={(v) => merge.mutate({ keep: mergeFor!, dup: v.dup }, { onSuccess: () => { setMergeFor(null); setMergeCandidateId(null); mergeForm.resetFields() } })}>
+        }} onFinish={(v) => merge.mutate({ keep: mergeFor!, dup: v.dup }, { onSuccess: (result: any) => { message.success(result?.message || 'Đã gộp hồ sơ'); setMergeFor(null); setMergeCandidateId(null); mergeForm.resetFields() } })}>
           <Form.Item name="dup" label="ID hồ sơ cần kiểm tra" rules={[
             { required: true, message: 'Nhập ID hồ sơ cần gộp' },
             { type: 'number', min: 1, message: 'ID phải là số nguyên dương' },
@@ -239,7 +322,7 @@ export function CustomersPage() {
                 ? <Alert type="error" showIcon message="Không tìm thấy hồ sơ hoặc không có quyền xem hồ sơ này." />
                 : mergeCandidate.data && <>
                     <Row gutter={12} style={{ marginBottom: 12 }}>
-                      <Col span={12}><Card size="small" title={`Giữ lại · #${mergeFor}`}><b>{primaryProfile?.fullName || 'Chưa có tên'}</b><div>{primaryProfile?.phone}</div><div>{primaryProfile?.email || 'Chưa có email'}</div></Card></Col>
+                      <Col span={12}><Card size="small" title={`Hồ sơ đang mở · #${mergeFor}`}><b>{primaryProfile?.fullName || 'Chưa có tên'}</b><div>{primaryProfile?.phone}</div><div>{primaryProfile?.email || 'Chưa có email'}</div></Card></Col>
                       <Col span={12}><Card size="small" title={`Hồ sơ đối chiếu · #${mergeCandidateId}`}><b>{mergeCandidate.data.customer.fullName || 'Chưa có tên'}</b><div>{mergeCandidate.data.customer.phone}</div><div>{mergeCandidate.data.customer.email || 'Chưa có email'}</div></Card></Col>
                     </Row>
                     {isDuplicateCandidate(mergeCandidate.data.customer)
@@ -363,13 +446,26 @@ function Customer360Drawer({ id, onClose }: { id: number | null; onClose: () => 
                   </Descriptions.Item>)}</Descriptions> : 'Không có trường nào thay đổi'}
                 </Card> }
               })} /> },
-              { key: 'l', label: 'Nhật ký truy cập', children: <Table size="small" rowKey="id" loading={auditLog.isLoading} pagination={{ pageSize: 8 }} dataSource={auditLog.data ?? []} columns={[
-                { title: 'Thời điểm', dataIndex: 'createdAt', render: dateTime },
-                { title: 'Người thực hiện', dataIndex: 'actor' },
-                { title: 'Hoạt động', dataIndex: 'action' },
-                { title: 'Nguồn', dataIndex: 'source' },
-                { title: 'Chi tiết', dataIndex: 'details', render: (value: unknown) => <Typography.Text type="secondary">{typeof value === 'string' ? value : JSON.stringify(value ?? {})}</Typography.Text> },
-              ]} /> },
+              { key: 'l', label: 'Nhật ký thao tác', children: <div className="crm-audit-wrap">
+                <Table size="small" rowKey="id" loading={auditLog.isLoading} pagination={{ pageSize: 8 }} scroll={{ x: 650 }}
+                  locale={{ emptyText: 'Chưa có thao tác nào được ghi nhận.' }} dataSource={auditLog.data ?? []} columns={[
+                    { title: 'Thời điểm', dataIndex: 'createdAt', width: 165, render: dateTime },
+                    { title: 'Người thực hiện', dataIndex: 'actor', width: 185, render: (actor: unknown) => {
+                      const display = auditActorDisplay(actor)
+                      return <Space size={8}><Avatar size={28} style={{ background: display.background, color: 'var(--roast)', fontSize: 10, fontWeight: 700 }}>{display.initials}</Avatar><Typography.Text>{display.label}</Typography.Text></Space>
+                    } },
+                    { title: 'Thao tác', dataIndex: 'action', render: (action: string, row: { details: unknown }) => {
+                      const detail = auditDetailsLabel(action, row.details)
+                      const tone = action === 'CUSTOMER_MERGED' || action === 'REFERRAL_REWARDED' ? 'success'
+                        : action.includes('DELETED') || action.includes('REJECTED') ? 'warning'
+                          : action.includes('VIEW') ? 'default' : 'processing'
+                      return <div className="crm-audit-operation">
+                        <Tag className={`crm-audit-tag crm-audit-${tone}`}>{AUDIT_ACTION_LABEL[action] ?? 'Thao tác với hồ sơ khách hàng'}</Tag>
+                        {detail && <Typography.Text className="crm-audit-detail">{detail}</Typography.Text>}
+                      </div>
+                    } },
+                  ]} />
+              </div> },
             ]} />
           </>
         )}
