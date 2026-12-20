@@ -27,6 +27,7 @@ export const P = {
   DELIVERY_ZONES: 'delivery-zones',
   INVOICES: 'invoices',
   NOTIFICATIONS: 'notifications',
+  CHATBOT: 'chatbot',
   TABLES: 'tables',
   TABLES_EDIT: 'tables.edit',
   CRM_CUSTOMERS: 'crm.customers',

@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { App, Alert, Button, Checkbox, Collapse, Empty, Form, Input, List, Rate, Spin, Tabs, Tag, Typography } from 'antd'
+import { App, Alert, Button, Checkbox, Collapse, Empty, Form, Input, List, Rate, Select, Spin, Switch, Tabs, Tag, Typography } from 'antd'
 import { accountApi } from '@/api/auth'
 import { crmApi, type CustomerPortalFeedback, type CustomerPortalInteraction, type FeedbackReply } from '@/api/crm'
+import { crmProgramsApi } from '@/api/crmPrograms'
 import { errorMessage } from '@/api/client'
 import { useAuthStore } from '@/store/authStore'
 import { usePerm, P } from '@/lib/perm'
@@ -22,6 +23,15 @@ const SURVEY_OPTIONS = [
   { value: 'PRICE', label: 'Giá cả' }, { value: 'ATMOSPHERE', label: 'Không gian' }, { value: 'OTHER', label: 'Khác' },
 ]
 
+function NpsScoreInput({ value, onChange }: { value?: number; onChange?: (score: number) => void }) {
+  return <>
+    <div className="g-survey-nps" role="group" aria-label="Điểm giới thiệu từ 0 đến 10">
+      {Array.from({ length: 11 }, (_, score) => <Button key={score} htmlType="button" aria-pressed={value === score} className={value === score ? 'is-selected' : ''} onClick={() => onChange?.(score)}>{score}</Button>)}
+    </div>
+    <div className="g-survey-nps-hints"><span>0 · Hoàn toàn không giới thiệu</span><span>10 · Chắc chắn giới thiệu</span></div>
+  </>
+}
+
 /** "Tài khoản của tôi" – khách hàng đã đăng nhập. */
 export function AccountPage() {
   const { isAuthenticated, logout } = useAuthStore()
@@ -30,8 +40,8 @@ export function AccountPage() {
   const { message } = App.useApp()
   const [pwd, setPwd] = useState(false)
   const [surveyForm] = Form.useForm()
+  const [referralClaimForm] = Form.useForm()
   const surveyChoices = Form.useWatch('surveyChoices', surveyForm) as string[] | undefined
-  const npsScore = Form.useWatch('recommendationScore', surveyForm) as number | undefined
   const enabled = isAuthenticated && can(P.ACCOUNT)
   const profile = useQuery({ queryKey: ['account'], queryFn: accountApi.profile, enabled })
   const orders = useQuery({ queryKey: ['account-orders'], queryFn: accountApi.orders, enabled })
@@ -39,13 +49,13 @@ export function AccountPage() {
   const points = useQuery({ queryKey: ['account-points'], queryFn: accountApi.points, enabled })
   const portalFeedbacks = useQuery({ queryKey: ['customer-portal-feedbacks'], queryFn: crmApi.customerPortalFeedbacks, enabled, retry: false })
   const portalInteractions = useQuery({ queryKey: ['customer-portal-interactions'], queryFn: crmApi.customerPortalInteractions, enabled, retry: false })
+  const referralInfo = useQuery({ queryKey: ['customer-referral-info'], queryFn: crmApi.customerReferralInfo, enabled, retry: false })
+  const myReferrals = useQuery({ queryKey: ['customer-my-referrals'], queryFn: crmApi.myReferrals, enabled, retry: false })
+  const notificationPreferences = useQuery({ queryKey: ['customer-notification-preferences'], queryFn: crmProgramsApi.myPreferences, enabled, retry: false })
   const sendSurvey = useMutation({
     mutationFn: (values: any) => crmApi.submitFeedbackSurvey({
       ...values,
       content: [values.content?.trim(), values.otherDetails?.trim() ? `Nội dung khác: ${values.otherDetails.trim()}` : ''].filter(Boolean).join('\n') || `Khảo sát trải nghiệm: hài lòng ${values.satisfactionScore}/5, điểm giới thiệu ${values.recommendationScore}/10.`,
-      topic: 'Khảo sát trải nghiệm',
-      fullName: profile.data?.fullName,
-      phone: profile.data!.phone,
     }),
     onSuccess: () => { surveyForm.resetFields(); message.success('Đã gửi khảo sát; cửa hàng đã ghi nhận ý kiến của bạn'); qc.invalidateQueries({ queryKey: ['customer-portal-feedbacks'] }) },
     onError: (e) => message.error(errorMessage(e)),
@@ -53,6 +63,16 @@ export function AccountPage() {
   const save = useMutation({
     mutationFn: accountApi.updateProfile,
     onSuccess: (p) => { qc.setQueryData(['account'], p); message.success('Đã lưu') },
+    onError: (e) => message.error(errorMessage(e)),
+  })
+  const claimReferral = useMutation({
+    mutationFn: (code: string) => crmApi.claimReferralCode(code),
+    onSuccess: () => { referralClaimForm.resetFields(); message.success('Đã ghi nhận mã giới thiệu'); qc.invalidateQueries({ queryKey: ['customer-my-referrals'] }) },
+    onError: (error) => message.error(errorMessage(error)),
+  })
+  const saveNotificationPreference = useMutation({
+    mutationFn: ({ channel, consent }: { channel: string; consent: boolean }) => crmProgramsApi.savePreference({ channel, consent }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['customer-notification-preferences'] }); message.success('Đã lưu lựa chọn nhận thông báo') },
     onError: (e) => message.error(errorMessage(e)),
   })
 
@@ -148,17 +168,14 @@ export function AccountPage() {
                 <Rate className="g-survey-stars" tooltips={['Rất không hài lòng', 'Không hài lòng', 'Bình thường', 'Hài lòng', 'Rất hài lòng']} />
               </Form.Item>
               <Form.Item name="recommendationScore" label="Bạn có giới thiệu quán cho bạn bè không?" rules={[{ required: true, message: 'Vui lòng chọn một điểm' }]}>
-                <div className="g-survey-nps" role="group" aria-label="Điểm giới thiệu từ 0 đến 10">
-                  {Array.from({ length: 11 }, (_, score) => <Button key={score} htmlType="button" aria-pressed={npsScore === score} className={npsScore === score ? 'is-selected' : ''} onClick={() => surveyForm.setFieldValue('recommendationScore', score)}>{score}</Button>)}
-                </div>
-                <div className="g-survey-nps-hints"><span>0 · Hoàn toàn không giới thiệu</span><span>10 · Chắc chắn giới thiệu</span></div>
+                <NpsScoreInput />
               </Form.Item>
               <Form.Item name="surveyChoices" label="Bạn muốn góp ý về điều gì? (có thể chọn nhiều)">
                 <Checkbox.Group className="g-survey-checks" options={SURVEY_OPTIONS} />
               </Form.Item>
               {surveyChoices?.includes('OTHER') && <Form.Item name="otherDetails" label="Mô tả nội dung khác" rules={[{ max: 500, message: 'Tối đa 500 ký tự' }]}><Input maxLength={500} placeholder="Bạn muốn góp ý thêm điều gì?" /></Form.Item>}
               <Form.Item name="content" label="Ý kiến bổ sung (không bắt buộc)" rules={[{ max: 2000, message: 'Tối đa 2.000 ký tự' }]}><Input.TextArea rows={4} maxLength={2000} showCount placeholder="Bạn có góp ý gì để quán phục vụ tốt hơn không?" /></Form.Item>
-              <Button type="primary" htmlType="submit" className="g-survey-submit" loading={sendSurvey.isPending} disabled={!profile.data?.phone}>Gửi khảo sát</Button>
+              <Button type="primary" htmlType="submit" className="g-survey-submit" loading={sendSurvey.isPending}>Gửi khảo sát</Button>
             </Form>,
           },
           {
@@ -171,6 +188,53 @@ export function AccountPage() {
                       dataSource={portalInteractions.data ?? []}
                       renderItem={(item) => <CustomerPortalInteractionItem item={item} onRead={() => qc.invalidateQueries({ queryKey: ['customer-portal-interactions'] })} />}
                     />
+            ),
+          },
+          {
+            key: 'referrals', label: 'Giới thiệu bạn bè', children: referralInfo.isLoading ? <div className="g-center"><Spin /></div>
+              : referralInfo.isError ? <Alert type="error" showIcon message="Chưa tải được chương trình giới thiệu" description={errorMessage(referralInfo.error)} />
+                : !referralInfo.data?.active ? <Empty description="Chương trình giới thiệu đang tạm dừng" /> : (
+                  <>
+                    <Alert type="info" showIcon style={{ marginBottom: 16 }} message={referralInfo.data.programName}
+                      description={`Bạn nhận ${referralInfo.data.referrerRewardPoints ?? 0} điểm khi người được giới thiệu hoàn tất đơn đầu tiên; người mới nhận ${referralInfo.data.referredRewardPoints ?? 0} điểm.`} />
+                    <div className="g-panel" style={{ marginBottom: 16 }}>
+                      <Typography.Text strong>Mã giới thiệu của bạn</Typography.Text>
+                      <div className="g-actions" style={{ marginTop: 8 }}>
+                        <Input value={referralInfo.data.code} readOnly style={{ maxWidth: 240, fontWeight: 700, letterSpacing: 1 }} />
+                        <Button onClick={() => { if (referralInfo.data?.code) navigator.clipboard?.writeText(referralInfo.data.code).then(() => message.success('Đã sao chép mã')).catch(() => message.info(`Mã giới thiệu: ${referralInfo.data?.code}`)) }}>Sao chép mã</Button>
+                      </div>
+                      {!!referralInfo.data.alternativeCodes?.length && <Typography.Text type="secondary" style={{ display: 'block', marginTop: 8 }}>
+                        Mã giới thiệu cũ vẫn sử dụng được: {referralInfo.data.alternativeCodes.join(', ')}
+                      </Typography.Text>}
+                    </div>
+                    <Typography.Title level={5}>Bạn có mã của bạn bè?</Typography.Title>
+                    <Form form={referralClaimForm} layout="inline" onFinish={(values: { code: string }) => claimReferral.mutate(values.code.trim())}>
+                      <Form.Item name="code" rules={[{ required: true, whitespace: true, message: 'Nhập mã giới thiệu' }]}><Input maxLength={24} placeholder="Nhập mã giới thiệu" style={{ width: 220, textTransform: 'uppercase' }} /></Form.Item>
+                      <Button type="primary" htmlType="submit" loading={claimReferral.isPending}>Áp dụng mã</Button>
+                    </Form>
+                    <Typography.Title level={5} style={{ marginTop: 24 }}>Lịch sử giới thiệu</Typography.Title>
+                    {myReferrals.isLoading ? <Spin /> : myReferrals.isError ? <Alert type="error" showIcon message={errorMessage(myReferrals.error)} /> : <List
+                      locale={{ emptyText: 'Chưa có lượt giới thiệu nào' }} dataSource={myReferrals.data ?? []}
+                      renderItem={(item: any) => <List.Item extra={<Tag color={item.status === 'REWARDED' ? 'green' : item.status === 'PENDING' ? 'orange' : 'default'}>{item.status === 'REWARDED' ? 'Đã trao điểm' : item.status === 'PENDING' ? 'Đang chờ đơn hoàn tất' : 'Không đủ điều kiện'}</Tag>}>
+                        {item.referrerName ? `Được giới thiệu bởi ${item.referrerName}` : 'Bạn đã giới thiệu một khách hàng'}
+                      </List.Item>}
+                    />}
+                  </>
+                ),
+          },
+          {
+            key: 'notifications', label: 'Nhận thông báo', children: (
+              <>
+                <Alert type="info" showIcon style={{ marginBottom: 16 }} message="Bạn chọn có thể thay đổi lại bất cứ lúc nào." description="Chỉ những kênh bạn đồng ý mới được dùng cho chương trình chăm sóc CRM." />
+                {notificationPreferences.isError ? <Alert type="error" showIcon message="Chưa tải được lựa chọn nhận thông báo" description={errorMessage(notificationPreferences.error)} /> : <List
+                  loading={notificationPreferences.isLoading}
+                  dataSource={[['EMAIL', 'Email'], ['SMS', 'Tin nhắn SMS'], ['ZALO', 'Tin nhắn Zalo'], ['IN_APP', 'Thông báo trong tài khoản']]}
+                  renderItem={([channel, label]) => {
+                    const current = notificationPreferences.data?.find((x: any) => x.channel === channel)?.consent === true
+                    return <List.Item key={channel} extra={<Switch checked={current} loading={saveNotificationPreference.isPending} onChange={(consent) => saveNotificationPreference.mutate({ channel, consent })} />}>{label}</List.Item>
+                  }}
+                />}
+              </>
             ),
           },
           {

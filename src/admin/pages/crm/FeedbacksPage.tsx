@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Alert, App, Button, Card, Col, Drawer, Form, Input, Modal, Segmented, Select, Table, Tag, List, Typography, Space, Row } from 'antd'
+import { Alert, App, Button, Card, Col, Drawer, Form, Input, InputNumber, Modal, Segmented, Select, Table, Tag, List, Typography, Space, Row } from 'antd'
 import { crmApi, crmFeedbackLabel, type Feedback, type FeedbackStatus } from '@/api/crm'
 import { coreApi } from '@/api/core'
 import { dateTime } from '@/lib/format'
@@ -21,12 +21,18 @@ export function FeedbacksPage() {
   const { data = [], isLoading, error } = useQuery({ queryKey: ['crm-feedbacks', status], queryFn: () => crmApi.feedbacks(status === 'ALL' ? undefined : status), retry: false })
   const satisfaction = useQuery({ queryKey: ['crm-feedback-satisfaction'], queryFn: crmApi.feedbackSatisfactionMetrics, retry: false })
   const alerts = useQuery({ queryKey: ['crm-manager-notifications'], queryFn: () => crmApi.managerNotifications(true), retry: false })
+  const slaSettings = useQuery({ queryKey: ['crm-feedback-sla-settings'], queryFn: crmApi.feedbackSlaSettings, retry: false })
+  const overdue = useQuery({ queryKey: ['crm-feedback-overdue'], queryFn: crmApi.overdueFeedbacks, retry: false })
+  const slaReport = useQuery({ queryKey: ['crm-feedback-sla-report'], queryFn: crmApi.feedbackSlaReport, retry: false })
   const [open, setOpen] = useState<Feedback | null>(null)
+  const [slaDraft, setSlaDraft] = useState<number | null>(null)
   const staff = useQuery({ queryKey: ['staff'], queryFn: coreApi.staff, enabled: !!open, refetchOnMount: 'always', refetchOnWindowFocus: true })
   const [rejecting, setRejecting] = useState(false)
   const [rejectNote, setRejectNote] = useState('')
   const { user } = useAuthStore()
   const { message } = App.useApp()
+  const negativeAlerts = (alerts.data ?? []).filter((item: any) => item.type === 'NEGATIVE_FEEDBACK')
+  const slaAlerts = (alerts.data ?? []).filter((item: any) => item.type === 'SLA_OVERDUE')
   const isManager = user?.roles.includes('ADMIN') ?? false
   const [processForm] = Form.useForm()
   const save = useAction((v: { id: number } & Parameters<typeof crmApi.updateFeedback>[1]) => crmApi.updateFeedback(v.id, v), [['crm-feedbacks']])
@@ -37,6 +43,15 @@ export function FeedbacksPage() {
   const escalate = useAction((v: { id: number; staffId?: number }) => crmApi.escalateFeedback(v.id, v.staffId), [['crm-feedbacks']], 'Đã gửi yêu cầu chuyển cấp để quản lý duyệt')
   const decideApproval = useAction((v: { id: number; decision: 'APPROVE' | 'REJECT'; note?: string }) => crmApi.decideFeedbackEscalation(v.id, v.decision, v.note), [['crm-feedbacks']], 'Đã cập nhật quyết định duyệt')
   const markAlertRead = useAction(crmApi.markManagerNotificationRead, [['crm-manager-notifications']], '')
+  const saveSla = useAction((hours: number) => crmApi.saveFeedbackSla(hours), [['crm-feedback-sla-settings'], ['crm-feedback-overdue'], ['crm-feedback-sla-report']], 'Đã lưu thời hạn xử lý')
+  const openFeedback = async (item: any) => {
+    try {
+      const feedback = await crmApi.feedbackById(item.feedbackId)
+      setOpen({ ...feedback, customerName: item.customerName, customerPhone: item.customerPhone })
+    } catch {
+      message.error('Không tải được phản hồi này. Hãy thử tải lại danh sách.')
+    }
+  }
 
   useEffect(() => {
     if (open) {
@@ -52,11 +67,39 @@ export function FeedbacksPage() {
         <Col xs={24} sm={12}><Card size="small" title="CSAT · tỷ lệ hài lòng (4–5/5)">{satisfaction.data ? `${satisfaction.data.csat_percent}% · ${satisfaction.data.csat_responses} câu trả lời` : 'Chưa có dữ liệu khảo sát'}</Card></Col>
         <Col xs={24} sm={12}><Card size="small" title="NPS · mức sẵn sàng giới thiệu (-100 đến 100)">{satisfaction.data ? `${satisfaction.data.nps} · ${satisfaction.data.nps_responses} câu trả lời` : 'Chưa có dữ liệu khảo sát'}</Card></Col>
       </Row>
-      {!!alerts.data?.length && <Alert style={{ marginBottom: 16 }} type="error" showIcon message={`Có ${alerts.data.length} phản hồi tiêu cực cần theo dõi`}
-        description={<List size="small" dataSource={alerts.data} renderItem={(item: any) => <List.Item style={{ cursor: 'pointer' }} onClick={() => {
-          const target = data.find((feedback) => feedback.id === item.feedbackId)
-          if (target) setOpen(target)
-        }} actions={[<Button key="read" size="small" onClick={(event) => { event.stopPropagation(); markAlertRead.mutate(item.id) }}>Đã xem</Button>] }>
+      <Card size="small" title="Thời hạn xử lý phản hồi" style={{ marginBottom: 16 }} loading={slaSettings.isLoading}>
+        <Typography.Paragraph type="secondary" style={{ marginBottom: 12 }}>Một thời hạn chung áp dụng cho mọi phản hồi đang mở. Phản hồi đã xử lý hoặc đóng không bị tính quá hạn.</Typography.Paragraph>
+        <Space wrap>
+          <InputNumber min={1} max={720} precision={0} addonAfter="giờ" value={slaDraft ?? slaSettings.data?.maxResolutionHours ?? 72}
+            onChange={setSlaDraft} />
+          <Button type="primary" loading={saveSla.isPending} onClick={() => saveSla.mutate(slaDraft ?? slaSettings.data?.maxResolutionHours ?? 72)}>Lưu thời hạn chung</Button>
+        </Space>
+      </Card>
+      {!!overdue.data?.length && <Alert style={{ marginBottom: 16 }} type="warning" showIcon message={`${overdue.data.length} phản hồi đã quá thời hạn xử lý`}
+        description={<List size="small" dataSource={overdue.data} renderItem={(item: any) => <List.Item style={{ cursor: 'pointer' }} onClick={async () => {
+          const feedback = await crmApi.feedbackById(item.feedbackId)
+          setOpen({ ...feedback, customerName: item.customerName, customerPhone: item.customerPhone })
+        }}>
+          <span><b>{item.customerName || `Khách #${item.customerId}`}</b> · #{item.feedbackId} · {item.elapsedHours} giờ / hạn {item.maxResolutionHours} giờ<div className="a-muted">Bấm để mở phản hồi</div></span>
+        </List.Item>} />} />}
+      <Card size="small" title="Báo cáo SLA · 30 ngày gần nhất" style={{ marginBottom: 16 }} loading={slaReport.isLoading}>
+        <Table size="small" rowKey={(row: any) => `${row.staffId ?? 'none'}-${row.issueType}`} pagination={false} dataSource={slaReport.data ?? []} columns={[
+          { title: 'Nhân viên phụ trách', dataIndex: 'staffName' },
+          { title: 'Loại phản hồi', dataIndex: 'issueType', render: (value: string) => crmFeedbackLabel('issueType', value) },
+          { title: 'Tổng hồ sơ', dataIndex: 'totalCases' },
+          { title: 'Đã xử lý', dataIndex: 'closedCases' },
+          { title: 'Quá hạn', dataIndex: 'overdueCases', render: (value: number) => value ? <Tag color="orange">{value}</Tag> : '0' },
+          { title: 'Giờ xử lý TB', dataIndex: 'avgResolutionHours', render: (value: number | null) => value == null ? '—' : `${value} giờ` },
+        ]} />
+      </Card>
+      {!!slaAlerts.length && <Alert style={{ marginBottom: 16 }} type="warning" showIcon message={`Có ${slaAlerts.length} phản hồi đã tự động chuyển cấp do quá SLA`}
+        description={<List size="small" dataSource={slaAlerts} renderItem={(item: any) => <List.Item style={{ cursor: 'pointer' }} onClick={() => openFeedback(item)}
+          actions={[<Button key="read" size="small" onClick={(event) => { event.stopPropagation(); markAlertRead.mutate(item.id) }}>Đã xem</Button>] }>
+          <span><b>{item.customerName || `Khách #${item.customerId}`}</b> · {item.message} · {dateTime(item.createdAt)}<div className="a-muted">Bấm để mở phản hồi đã chuyển cấp</div></span>
+        </List.Item>} />} />}
+      {!!negativeAlerts.length && <Alert style={{ marginBottom: 16 }} type="error" showIcon message={`Có ${negativeAlerts.length} phản hồi tiêu cực cần theo dõi`}
+        description={<List size="small" dataSource={negativeAlerts} renderItem={(item: any) => <List.Item style={{ cursor: 'pointer' }} onClick={() => openFeedback(item)}
+          actions={[<Button key="read" size="small" onClick={(event) => { event.stopPropagation(); markAlertRead.mutate(item.id) }}>Đã xem</Button>] }>
           <span><b>{item.customerName || `Khách #${item.customerId}`}</b> · {item.message} · {dateTime(item.createdAt)}<div className="a-muted">Bấm để mở phản hồi</div></span>
         </List.Item>} />} />}
       <Segmented style={{ marginBottom: 12 }} value={status} onChange={(v) => setStatus(v as FeedbackStatus | 'ALL')}

@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Drawer, Form, Input, Modal, Segmented, Select, Space, Table, Tabs, Tag, Timeline, Tooltip } from 'antd'
-import { NodeIndexOutlined } from '@ant-design/icons'
+import { NodeIndexOutlined, SearchOutlined } from '@ant-design/icons'
+import { matches } from '@/lib/search'
 import { coreApi } from '@/api/core'
 import type { Shipment, ShipmentStatus, ShipperStat } from '@/api/types'
 import { ORDER_STATUS, SHIPMENT_STATUS, dateTime, money, num } from '@/lib/format'
@@ -42,7 +43,9 @@ const waiting = (s: ShipmentStatus) => s === 'PENDING' || s === 'BOOKED' || s ==
 function ShipmentList() {
   const { data = [], isLoading } = useQuery({ queryKey: ['shipments'], queryFn: coreApi.shipments, refetchInterval: 15000 })
   const [filter, setFilter] = useState<'active' | 'all'>('active')
-  const rows = data.filter((s) => filter === 'all' || ACTIVE.includes(s.status))
+  const [keyword, setKeyword] = useState('')
+  const rows = data.filter((s) => (filter === 'all' || ACTIVE.includes(s.status))
+    && matches(keyword, s.orderCode, s.recipientName, s.recipientPhone, s.address, s.shipperName))
   const [failing, setFailing] = useState<Shipment | null>(null)
   const [historyOf, setHistoryOf] = useState<Shipment | null>(null)
   const [orderId, setOrderId] = useState<number | null>(null)
@@ -58,6 +61,8 @@ function ShipmentList() {
   return (
     <>
       <Space style={{ marginBottom: 12 }} wrap>
+        <Input allowClear prefix={<SearchOutlined />} placeholder="Mã đơn, người nhận, SĐT, địa chỉ, người giao" style={{ width: 300 }}
+          value={keyword} onChange={(e) => setKeyword(e.target.value)} />
         <Segmented value={filter} onChange={(v) => setFilter(v as typeof filter)}
           options={[{ value: 'active', label: `Đang xử lý (${data.filter((s) => ACTIVE.includes(s.status)).length})` }, { value: 'all', label: 'Tất cả' }]} />
         <Button icon={<NodeIndexOutlined />} disabled={!selected.length} onClick={() => setRoute(selected)}>

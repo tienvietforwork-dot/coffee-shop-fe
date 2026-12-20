@@ -17,6 +17,7 @@ import { VoucherPicker } from './VoucherPicker'
 import { useGuestStore } from '@/store/guestStore'
 import { useAuthStore } from '@/store/authStore'
 import { itemPromo } from '@/lib/itemPromo'
+import { recommendationVisitorId } from '@/api/recommendation'
 
 const PAYMENTS: { value: PaymentMethod; title: string; desc: string }[] = [
   { value: 'CASH', title: 'Tiền mặt', desc: 'Thanh toán khi nhận đồ uống' },
@@ -57,6 +58,8 @@ export function CheckoutPage() {
   const typed = useDebounced(rawAddress?.trim() || undefined)
   const address = isCompleteVnAddress(typed) ? typed : undefined
   const deliveryAddress = orderType === 'DELIVERY' ? address : undefined
+  // điểm khách xác nhận trên bản đồ: đo km đúng điểm đó
+  const deliveryPoint = deliveryAddress && pick?.lat != null && pick?.lng != null ? { deliveryLat: pick.lat, deliveryLng: pick.lng } : {}
   const { data: shipping } = useQuery({ queryKey: ['delivery-settings-public'], queryFn: publicApi.deliverySettings, staleTime: 5 * 60_000 })
   // chọn xong tỉnh + phường đã biết có ngoài khu vực giao không
   const area = useDeliveryArea(orderType === 'DELIVERY' ? rawAddress : undefined)
@@ -67,11 +70,11 @@ export function CheckoutPage() {
   const closedNow = !!hours && !hours.isOpen(dayjs())
 
   const quote = useQuery({
-    queryKey: ['quote', cart?.sessionCode, cart?.subtotal, orderType, appliedVoucher, appliedVoucher ? phone : null, deliveryAddress, deliveryTime],
+    queryKey: ['quote', cart?.sessionCode, cart?.subtotal, orderType, appliedVoucher, appliedVoucher ? phone : null, deliveryAddress, deliveryTime, deliveryPoint.deliveryLat, deliveryPoint.deliveryLng],
     enabled: !!cart && (cart.items.length > 0 || !!cart.bundles?.length),
     retry: false,
     queryFn: () =>
-      publicApi.quote(cart!.sessionCode, { orderType, voucherCode: appliedVoucher, customerPhone: phone || undefined, deliveryAddress, deliveryTime }),
+      publicApi.quote(cart!.sessionCode, { orderType, voucherCode: appliedVoucher, customerPhone: phone || undefined, deliveryAddress, deliveryTime, ...deliveryPoint }),
   })
 
   useEffect(() => {
@@ -82,6 +85,7 @@ export function CheckoutPage() {
     mutationFn: publicApi.checkout,
     onSuccess: (order) => {
       store.addOrder(order.orderCode)
+      store.clearRecommendationAttributions()
       store.setCart(null)
       store.setVoucher(null)
       navigate(`/order/${order.orderCode}`, { replace: true })
@@ -115,9 +119,10 @@ export function CheckoutPage() {
     )
   }
 
-  const submit = (v: { customerPhone?: string; pickupTime?: Dayjs; paymentMethod: PaymentMethod; note?: string }) => {
+  const submit = (v: { customerPhone?: string; customerEmail?: string; pickupTime?: Dayjs; paymentMethod: PaymentMethod; note?: string }) => {
     const delivery = orderType === 'DELIVERY' && pick ? pick : undefined
     store.setContact(delivery ? delivery.recipientName : store.name ?? '', v.customerPhone || delivery?.recipientPhone || '')
+    store.setEmail(v.customerEmail?.trim() ?? '')
     checkout.mutate({
       sessionCode: cart.sessionCode,
       orderType,
@@ -126,12 +131,20 @@ export function CheckoutPage() {
       customerPhone: v.customerPhone || delivery?.recipientPhone,
       addressId: isCustomer ? delivery?.id : undefined,
       delivery: delivery
-        ? { recipientName: delivery.recipientName, recipientPhone: delivery.recipientPhone, address: delivery.address }
+        ? { recipientName: delivery.recipientName, recipientPhone: delivery.recipientPhone, address: delivery.address, lat: delivery.lat, lng: delivery.lng }
         : undefined,
       pickupTime: v.pickupTime ? v.pickupTime.format('YYYY-MM-DDTHH:mm:ss') : undefined,
       paymentMethod: v.paymentMethod,
       voucherCode: quote.data?.voucherMessage ? undefined : appliedVoucher,
       note: v.note || undefined,
+      customerEmail: v.customerEmail?.trim() || undefined,
+      recommendationAttributions: (store.recommendationAttributions ?? [])
+        .filter(item => item.cartCode === cart.sessionCode && cart.items.some(line => line.coffeeId === item.coffeeId))
+        .map(({ ruleId, coffeeId, impressionId }) => ({ ruleId, coffeeId, impressionId })),
+      recommendationVisitorId: recommendationVisitorId(),
+      placementAttributions: (store.placementAttributions ?? [])
+        .filter(item => item.cartCode === cart.sessionCode && cart.items.some(line => line.coffeeId === item.coffeeId))
+        .map(({ placementId, coffeeId, impressionId }) => ({ placementId, coffeeId, impressionId })),
     })
   }
 
@@ -161,6 +174,7 @@ export function CheckoutPage() {
           className="g-panel"
           initialValues={{
             customerPhone: isCustomer ? authUser?.phone ?? authUser?.username : store.phone,
+            customerEmail: (isCustomer ? authUser?.email : undefined) ?? store.email,
             paymentMethod: 'CASH',
           }}
           onFinish={submit}
@@ -177,10 +191,15 @@ export function CheckoutPage() {
           </div>
           {belowMin && <div className="g-muted" style={{ marginTop: 6 }}>Giao hàng cho đơn từ {money(minDelivery!)}</div>}
 
-          <h3>2. Tích điểm</h3>
+          <h3>2. Liên hệ & tích điểm</h3>
           <Form.Item name="customerPhone" label="Số điện thoại tích điểm"
             rules={[{ pattern: /^0\d{9,10}$/, message: 'Số điện thoại không hợp lệ' }]}>
             <Input placeholder="09xx xxx xxx" inputMode="tel" disabled={isCustomer} />
+          </Form.Item>
+          <Form.Item name="customerEmail" label="Email nhận thông báo đơn (không bắt buộc)"
+            extra="Quán gửi email khi đơn được xác nhận, sẵn sàng, đang giao, hoàn tất hoặc bị hủy"
+            rules={[{ type: 'email', message: 'Email không hợp lệ' }, { max: 100 }]}>
+            <Input placeholder="ban@email.com" inputMode="email" autoComplete="email" />
           </Form.Item>
 
           {orderType === 'DELIVERY' && (

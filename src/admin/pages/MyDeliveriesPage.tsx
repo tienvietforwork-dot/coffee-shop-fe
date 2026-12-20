@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Card, Empty, Form, Input, Modal, Segmented, Space, Spin, Tag } from 'antd'
-import { CarOutlined, EnvironmentOutlined, PhoneOutlined } from '@ant-design/icons'
+import { CarOutlined, EnvironmentOutlined, PhoneOutlined, SearchOutlined } from '@ant-design/icons'
+import { matches } from '@/lib/search'
 import { coreApi } from '@/api/core'
 import type { Shipment, ShipmentStatus } from '@/api/types'
 import { ORDER_STATUS, SHIPMENT_STATUS, dateTime, money } from '@/lib/format'
@@ -20,7 +21,9 @@ export function MyDeliveriesPage() {
   const { data = [], isLoading } = useQuery({ queryKey: ['my-deliveries'], queryFn: coreApi.myDeliveries, refetchInterval: 15000 })
   const [view, setView] = useState<'open' | 'done'>('open')
   const open = data.filter((s) => OPEN.includes(s.status))
-  const rows = view === 'open' ? open : data.filter((s) => !OPEN.includes(s.status))
+  const [keyword, setKeyword] = useState('')
+  const rows = (view === 'open' ? open : data.filter((s) => !OPEN.includes(s.status)))
+    .filter((s) => matches(keyword, s.orderCode, s.recipientName, s.recipientPhone, s.address))
   const ids = open.map((s) => s.id)
   const { data: plan, isFetching: routing } = useQuery({
     queryKey: ['shipment-route', ids], enabled: ids.length > 0, queryFn: () => coreApi.shipmentRoute(ids), staleTime: 60_000, retry: false,
@@ -33,14 +36,18 @@ export function MyDeliveriesPage() {
   // Google Maps hay không tìm ra địa chỉ chữ (tên cửa hàng, tên phường mới) → có tọa độ đúng số nhà thì chỉ đường bằng tọa độ; tọa độ gần đúng (trung tâm phường) thì để Google tự tìm địa chỉ chữ
   const coords = new Map((plan?.stops ?? []).filter((x) => x.lat != null && x.lng != null && (!x.precision || x.precision === 'ADDRESS')).map((x) => [x.shipmentId, `${x.lat},${x.lng}`]))
   const directions = (s: Shipment) =>
-    `https://www.google.com/maps/dir/?api=1&travelmode=two-wheeler&destination=${encodeURIComponent(coords.get(s.id) ?? s.address)}`
+    `https://www.google.com/maps/dir/?api=1&travelmode=two-wheeler&destination=${encodeURIComponent((s.lat != null && s.lng != null ? `${s.lat},${s.lng}` : coords.get(s.id)) ?? s.address)}`
 
   return (
     <>
       <PageHeader title="Đơn giao của tôi" subtitle="Đơn quản lý đã phân công cho bạn"
         extra={plan?.googleMapsUrl && <Button type="primary" icon={<CarOutlined />} href={plan.googleMapsUrl} target="_blank" rel="noreferrer">Chỉ đường cả tuyến</Button>} />
-      <Segmented value={view} onChange={(v) => setView(v as typeof view)} style={{ marginBottom: 12 }}
-        options={[{ value: 'open', label: `Cần giao (${open.length})` }, { value: 'done', label: `Đã xong hôm nay (${data.length - open.length})` }]} />
+      <Space wrap style={{ marginBottom: 12 }}>
+        <Segmented value={view} onChange={(v) => setView(v as typeof view)}
+          options={[{ value: 'open', label: `Cần giao (${open.length})` }, { value: 'done', label: `Đã xong hôm nay (${data.length - open.length})` }]} />
+        <Input allowClear prefix={<SearchOutlined />} placeholder="Mã đơn, người nhận, SĐT, địa chỉ" style={{ width: 260 }}
+          value={keyword} onChange={(e) => setKeyword(e.target.value)} />
+      </Space>
       {view === 'open' && ids.length > 0 && (
         <Card size="small" title="Tuyến giao gợi ý" style={{ marginBottom: 12 }}>
           {routing && !plan ? <Spin /> : plan && <RoutePlanView plan={plan} />}
@@ -53,7 +60,8 @@ export function MyDeliveriesPage() {
               title={<Space>{order.get(s.id) && view === 'open' && <Tag color="blue">#{order.get(s.id)}</Tag>}{s.orderCode}</Space>}
               extra={<StatusTag label={SHIPMENT_STATUS[s.status]} />}>
               <div><b>{s.recipientName}</b> · <a href={`tel:${s.recipientPhone}`}><PhoneOutlined /> {s.recipientPhone}</a></div>
-              <div style={{ margin: '4px 0' }}><EnvironmentOutlined /> {s.address}</div>
+              <div style={{ margin: '4px 0' }}><EnvironmentOutlined /> {s.address}
+                {s.lat != null && <Tag color="green" bordered={false} style={{ marginLeft: 6 }} title="Khách đã chấm điểm này trên bản đồ: chỉ đường tới đúng điểm">Đã ghim bản đồ</Tag>}</div>
               {s.pickupTime && <Tag color="purple">Hẹn giao {dateTime(s.pickupTime)}</Tag>}
               {s.orderStatus && <StatusTag label={ORDER_STATUS[s.orderStatus]} />}
               <div style={{ margin: '6px 0' }}>

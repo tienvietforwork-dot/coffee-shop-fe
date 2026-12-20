@@ -1,5 +1,5 @@
 import apiClient from './client'
-import type { Cart, DiningTable, Menu, Order, OrderType, PaymentMethod, PriceQuote, DeliveryAddress } from './types'
+import type { Cart, DiningTable, Menu, Order, OrderType, PaymentMethod, PriceQuote, DeliveryAddress, GeoPoint } from './types'
 
 // Guest endpoints (no login) – app-core /api/public/**
 
@@ -22,7 +22,7 @@ export const publicApi = {
   removeBundle: (code: string, lineId: number) =>
     apiClient.delete<Cart>(`/public/carts/${code}/bundles/${lineId}`).then(r=>r.data),
   recommended: () => apiClient.get<number[]>('/public/recommendations').then(r=>r.data),
-  quote: (code: string, body: { orderType: OrderType; customerPhone?: string; voucherCode?: string; deliveryAddress?: string | null; deliveryTime?: string }) =>
+  quote: (code: string, body: { orderType: OrderType; customerPhone?: string; voucherCode?: string; deliveryAddress?: string | null; deliveryTime?: string; deliveryLat?: number; deliveryLng?: number }) =>
     apiClient.post<PriceQuote>(`/public/carts/${code}/quote`, body).then((r) => r.data),
 
   checkout: (body: {
@@ -37,6 +37,11 @@ export const publicApi = {
     paymentMethod: PaymentMethod
     voucherCode?: string
     note?: string
+    /** nhận thông báo đơn qua email */
+    customerEmail?: string
+    recommendationVisitorId?: string
+    recommendationAttributions?: { ruleId: number; coffeeId: number; impressionId: string }[]
+    placementAttributions?: { placementId: number; coffeeId: number; impressionId: string }[]
   }) => apiClient.post<Order>('/public/checkout', body).then((r) => r.data),
 
   order: (code: string) => apiClient.get<Order>(`/public/orders/${code}`).then((r) => r.data),
@@ -49,17 +54,21 @@ export const publicApi = {
   deliveryArea: (ward: string, province?: string) =>
     apiClient.get<{ outside: boolean; fee?: number; deliveryMinutes?: number; zone?: string; message?: string }>('/public/delivery-area', { params: { ward, province } }).then((r) => r.data),
   // gợi ý địa chỉ khi gõ (Google / Goong / OpenStreetMap tuỳ cấu hình app-core)
+  /** chữ → điểm trên bản đồ (null: không tìm thấy) */
+  geocode: (q: string) => apiClient.get<GeoPoint | ''>('/public/geocode', { params: { q } }).then((r) => (r.data || null) as GeoPoint | null),
+  /** điểm khách chấm → địa chỉ chữ (address null khi bản đồ không biết) */
+  reverseGeocode: (lat: number, lng: number) => apiClient.get<GeoPoint>('/public/reverse-geocode', { params: { lat, lng } }).then((r) => r.data),
+
   addressSuggest: (q: string, area?: { ward?: string; province?: string }) =>
     apiClient.get<string[]>('/public/address-suggest', { params: { q, ...area } }).then((r) => r.data),
 
-  // Invoice endpoints are not present in the BE snapshot supplied on 27/10.
   invoices: (code: string) => apiClient.get<Array<Record<string, any>>>(`/public/orders/${encodeURIComponent(code)}/invoices`).then((r) => r.data),
 
-  requestInvoice: (code: string, buyer: object) => apiClient.post<Record<string, any>>(`/public/orders/${encodeURIComponent(code)}/invoices`, buyer).then((r) => r.data),
+  requestInvoice: (code: string, buyer: object) => apiClient.post<Record<string, any>>(`/public/orders/${encodeURIComponent(code)}/invoice-request`, buyer).then((r) => r.data),
 
   // Payment URL must be generated and signed by Backend, never by the browser.
   pay: (code: string) => apiClient.post<{ paymentUrl: string }>(`/public/orders/${encodeURIComponent(code)}/pay`).then((r) => r.data),
 
   // Return parameters are sent to Backend for verification; frontend must not trust raw status.
-  paymentReturn: (search: string) => apiClient.get<Record<string, any> & { orderCode: string }>(`/public/payments/return${search.startsWith('?') ? search : '?' + search}`).then((r) => r.data),
+  paymentReturn: (search: string) => apiClient.get<Record<string, any> & { orderCode: string }>(`/public/payments/vnpay/return${search.startsWith('?') ? search : '?' + search}`).then((r) => r.data),
 }

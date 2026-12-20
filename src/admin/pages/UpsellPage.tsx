@@ -1,5 +1,5 @@
 import { Typography } from 'antd'
-import { UpsellProductsSection } from './UpsellProductsSection'
+import { RecommendationRulesSection } from './RecommendationPage'
 
 export function UpsellPage() {
   return (
@@ -8,9 +8,9 @@ export function UpsellPage() {
         Gợi ý sản phẩm cho khách hàng
       </Typography.Title>
       <Typography.Text type="secondary">
-        Quản lý sản phẩm được giới thiệu khi khách đang xem một sản phẩm khác.
+        Quản lý quy tắc gợi ý sản phẩm và theo dõi hiệu quả chuyển đổi.
       </Typography.Text>
-      <UpsellProductsSection />
+      <RecommendationRulesSection />
     </div>
   )
 }

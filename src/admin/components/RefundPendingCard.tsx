@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Alert, Button, Card, Form, Input, Modal, Space, Table } from 'antd'
-import { PhoneOutlined } from '@ant-design/icons'
+import { PhoneOutlined, SearchOutlined } from '@ant-design/icons'
+import { matches } from '@/lib/search'
 import { coreApi } from '@/api/core'
 import type { Payment } from '@/api/types'
 import { PAYMENT_METHOD, dateTime, money } from '@/lib/format'
@@ -19,14 +20,18 @@ export function RefundPendingCard() {
   const retry = useAction(coreApi.retryRefund, keys, 'Đã gửi yêu cầu hoàn lại')
   const done = useAction((v: { id: number; reference: string; note?: string }) => coreApi.manualRefund(v.id, v), keys, 'Đã ghi nhận hoàn tiền')
   const [marking, setMarking] = useState<Payment | null>(null)
+  const [keyword, setKeyword] = useState('')
   if (!canRefund || !data.length) return null
+  const rows = data.filter((p) => matches(keyword, p.orderCode, p.customerName, p.customerPhone, p.cancelReason))
   return (
     <Card size="small" style={{ marginBottom: 16, borderColor: '#ffbb96' }}
       title={<span style={{ color: '#d4380d' }}>Chờ hoàn tiền thủ công ({data.length})</span>}>
       <Alert type="warning" showIcon style={{ marginBottom: 12 }}
         message="Đơn đã bị từ chối / hủy sau khi khách thanh toán, VNPAY không hoàn được"
         description="Gọi khách xin số tài khoản, chuyển khoản trả đủ số tiền rồi bấm “Đã hoàn tay” và nhập mã giao dịch ngân hàng." />
-      <Table<Payment> rowKey="id" size="small" pagination={false} dataSource={data}
+      <Input allowClear prefix={<SearchOutlined />} placeholder="Mã đơn, khách, SĐT, lý do hủy" style={{ maxWidth: 280, marginBottom: 8 }}
+        value={keyword} onChange={(e) => setKeyword(e.target.value)} />
+      <Table<Payment> rowKey="id" size="small" pagination={false} dataSource={rows}
         columns={[
           { title: 'Đơn', render: (_, p) => <><b>{p.orderCode}</b><div className="a-muted small">{p.cancelReason}</div></> },
           { title: 'Khách', render: (_, p) => <>{p.customerName ?? '—'}{p.customerPhone && <div><a href={`tel:${p.customerPhone}`}><PhoneOutlined /> {p.customerPhone}</a></div>}</> },

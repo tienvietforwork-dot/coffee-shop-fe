@@ -16,7 +16,7 @@ import { money } from '@/lib/format'
 export function OrderActions({ order, onDone, compact }: { order: Order; onDone: (o?: Order) => void; compact?: boolean }) {
   const { message } = App.useApp()
   const { can, canAny } = usePerm()
-  const [reasonFor, setReasonFor] = useState<'reject' | 'cancel' | null>(null)
+  const [reasonFor, setReasonFor] = useState<'reject' | 'cancel' | 'noshow' | null>(null)
   const [reason, setReason] = useState('')
   // "Mang đi giao": chọn người giao (mặc định người đã được phân công)
   const [dispatchOpen, setDispatchOpen] = useState(false)
@@ -63,6 +63,10 @@ export function OrderActions({ order, onDone, compact }: { order: Order; onDone:
       {!compact && canAny(P.ORDERS, P.POS) && !order.paid && ['CONFIRMED', 'PREPARING', 'READY', 'DELIVERING'].includes(s) && (
         <Button size={size} loading={loading} onClick={() => go(() => coreApi.collectPayment(order.id))}>Thu tiền</Button>
       )}
+      {/* đồ đã pha (hoặc đã phục vụ mà chưa trả tiền) nhưng khách không nhận / không trả */}
+      {!compact && ops && (['PREPARING', 'READY', 'DELIVERING'].includes(s) || (s === 'COMPLETED' && !order.paid)) && (
+        <Button size={size} danger onClick={() => setReasonFor('noshow')}>Khách bùng</Button>
+      )}
 
       <Modal
         open={dispatchOpen}
@@ -82,18 +86,34 @@ export function OrderActions({ order, onDone, compact }: { order: Order; onDone:
       </Modal>
       <Modal
         open={!!reasonFor}
-        title={reasonFor === 'reject' ? 'Từ chối đơn' : 'Hủy đơn'}
+        title={reasonFor === 'reject' ? 'Từ chối đơn' : reasonFor === 'noshow' ? `Khách bùng · ${order.orderCode}` : 'Hủy đơn'}
         okText="Xác nhận"
         okButtonProps={{ danger: true, disabled: !reason.trim(), loading }}
-        onOk={() => run.mutate(() => (reasonFor === 'reject' ? coreApi.reject(order.id, reason) : coreApi.cancel(order.id, reason)),
+        onOk={() => run.mutate(() => (reasonFor === 'reject' ? coreApi.reject(order.id, reason)
+          : reasonFor === 'noshow' ? coreApi.noShow(order.id, reason) : coreApi.cancel(order.id, reason)),
           { onSuccess: () => setReasonFor(null) })}
         afterClose={() => setReason('')}
         onCancel={() => setReasonFor(null)}
       >
-        <RefundNotice order={order} />
-        <Input.TextArea rows={3} placeholder="Lý do (bắt buộc)" value={reason} onChange={(e) => setReason(e.target.value)} />
+        {reasonFor === 'noshow' ? <NoShowNotice order={order} /> : <RefundNotice order={order} />}
+        <Input.TextArea rows={3} placeholder={reasonFor === 'noshow' ? 'VD: khách không tới lấy, gọi không nghe máy (bắt buộc)' : 'Lý do (bắt buộc)'} value={reason} onChange={(e) => setReason(e.target.value)} />
       </Modal>
     </Space>
+  )
+}
+
+/** Khách bùng: tiền chưa thu không tính doanh thu, nguyên liệu đã pha ghi hao hụt; khoản đã trả trước vẫn giữ. */
+function NoShowNotice({ order }: { order: Order }) {
+  const unpaid = order.payments.filter((p) => p.status === 'PENDING').reduce((n, p) => n + p.amount, 0)
+  const paid = order.payments.filter((p) => p.status === 'PAID').reduce((n, p) => n + p.amount - p.refundAmount, 0)
+  return (
+    <Alert type="warning" showIcon style={{ marginBottom: 12 }}
+      message="Đồ đã pha nhưng khách không nhận / không trả tiền"
+      description={<>
+        {unpaid > 0 && <div>{money(unpaid)} chưa thu sẽ ghi "không thu được" — không tính vào doanh thu.</div>}
+        {paid > 0 && <div>Khách đã trả trước {money(paid)}: vẫn tính doanh thu (muốn trả lại thì hoàn tiền như thường).</div>}
+        <div>Nguyên liệu đã dùng không trả về kho mà ghi hao hụt. Khách bùng nhiều lần sẽ phải thanh toán online trước khi đặt.</div>
+      </>} />
   )
 }
 

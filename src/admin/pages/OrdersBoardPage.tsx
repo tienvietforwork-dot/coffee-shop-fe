@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Badge, Button, DatePicker, Segmented, Select, Space, Table, Tag, Tooltip } from 'antd'
-import { AppstoreOutlined, UnorderedListOutlined, ReloadOutlined } from '@ant-design/icons'
+import { Badge, Button, DatePicker, Input, Segmented, Select, Space, Table, Tag, Tooltip } from 'antd'
+import { AppstoreOutlined, UnorderedListOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons'
 import { useNavigate } from 'react-router-dom'
 import dayjs, { type Dayjs } from 'dayjs'
 import { coreApi } from '@/api/core'
@@ -12,7 +12,8 @@ import { PageHeader } from '../components/PageHeader'
 import { StatusTag } from '../components/StatusTag'
 import { OrderActions } from '../components/OrderActions'
 import { OrderDetailDrawer } from '../components/OrderDetailDrawer'
-import { customerText, itemCodes, receiveText, totalDiscount } from '@/lib/orderInfo'
+import { matches } from '@/lib/search'
+import { customerText, itemCodes, orderNo, receiveText, totalDiscount } from '@/lib/orderInfo'
 
 /**
  * Xác nhận đơn → CONFIRMED. Đơn hẹn giờ chưa tới giờ phải pha (giờ hẹn − pha − chạy xe) nằm ở "Hẹn giao", tới giờ thì
@@ -43,13 +44,16 @@ export function OrdersBoardPage() {
   const [status, setStatus] = useState<OrderStatus>()
   const [channel, setChannel] = useState<OrderChannel>()
   const [openId, setOpenId] = useState<number | null>(null)
+  const [keyword, setKeyword] = useState('')
 
   const params = { from: range[0].format('YYYY-MM-DD'), to: range[1].format('YYYY-MM-DD'), channel, status: view === 'list' ? status : undefined }
-  const { data: orders = [], isFetching, refetch } = useQuery({
+  const { data: allOrders = [], isFetching, refetch } = useQuery({
     queryKey: ['orders', params],
     queryFn: () => coreApi.orders(params),
     refetchInterval: 30000,
   })
+  const orders = useMemo(() => allOrders.filter((o) => matches(keyword, o.dailyNo != null ? String(o.dailyNo) : undefined, o.orderCode, o.customerName, o.customerPhone,
+    o.shipment?.recipientName, o.shipment?.recipientPhone, o.tableNo)), [allOrders, keyword])
   // lần giao sắp tới của gói định kỳ (đơn chưa tự tạo) trong khoảng ngày đang xem
   const days = useMemo(() => {
     const out: string[] = []
@@ -101,6 +105,8 @@ export function OrdersBoardPage() {
         subtitle="Đơn tại quầy, QR tại bàn và online — cập nhật realtime"
         extra={
           <Space wrap>
+            <Input allowClear prefix={<SearchOutlined />} placeholder="Mã đơn, khách, SĐT, bàn" style={{ width: 220 }}
+              value={keyword} onChange={(e) => setKeyword(e.target.value)} />
             <DatePicker.RangePicker value={range} onChange={(v) => v && setRange([v[0]!, v[1]!])} format="DD/MM" allowClear={false} />
             <Select allowClear placeholder="Kênh" style={{ width: 130 }} value={channel} onChange={setChannel} options={options(ORDER_CHANNEL)} />
             {view === 'list' && <Select allowClear placeholder="Trạng thái" style={{ width: 150 }} value={status} onChange={setStatus} options={options(ORDER_STATUS)} />}
@@ -139,9 +145,10 @@ export function OrdersBoardPage() {
           onRow={(o) => ({ onClick: () => setOpenId(o.id), style: { cursor: 'pointer' } })}
           scroll={{ x: 1250 }}
           columns={[
+            { title: 'Số', width: 70, align: 'center', sorter: (a, b) => (a.dailyNo ?? 0) - (b.dailyNo ?? 0), render: (_, o) => <span className="a-prio a-prio-sm">{orderNo(o)}</span> },
             {
               title: 'Ưu tiên', width: 80, align: 'center', render: (_, o) => rank.get(`o${o.id}`)
-                ? <span className="a-prio a-prio-sm">{rank.get(`o${o.id}`)}</span> : <span className="a-muted">—</span>,
+                ? <span className="a-prio-rank">{rank.get(`o${o.id}`)}</span> : <span className="a-muted">—</span>,
             },
             { title: 'Mã đơn', dataIndex: 'orderCode', width: 150 },
             { title: 'Thời gian', dataIndex: 'orderedAt', render: dateTime, width: 130 },
@@ -170,8 +177,8 @@ function Ticket({ o, col, no, onOpen, onDone }: { o: Order; col: Col; no?: numbe
   return (
     <div className={`a-ticket ${o.status === 'PENDING' ? 'is-new' : ''}`} onClick={onOpen}>
       <div className="a-ticket-head">
-        {no != null && <span className="a-prio" title="Thứ tự ưu tiên">{no}</span>}
-        <b>{o.orderCode.slice(-4)}</b>
+        <span className="a-prio" title={`Số thứ tự trong ngày · ${o.orderCode}`}>{orderNo(o)}</span>
+        {no != null && <span className="a-prio-rank" title="Thứ tự ưu tiên (theo giờ phải bắt đầu pha)">ƯT {no}</span>}
         <Tag color={ORDER_CHANNEL[o.channel].color} bordered={false}>{ORDER_CHANNEL[o.channel].text}</Tag>
         {fromSubscription(o) && <Tag color="purple" bordered={false}>Gói</Tag>}
         <span className="a-muted">{time(o.orderedAt)}</span>
@@ -208,7 +215,7 @@ function RunCard({ run, no, onClick }: { run: ScheduleRow; no?: number; onClick:
   return (
     <div className="a-ticket" style={{ borderStyle: 'dashed', background: '#fdfaf6' }} onClick={onClick}>
       <div className="a-ticket-head">
-        {no != null && <span className="a-prio" title="Thứ tự ưu tiên">{no}</span>}
+        {no != null && <span className="a-prio-rank" title="Thứ tự ưu tiên (theo giờ phải bắt đầu pha)">ƯT {no}</span>}
         <b>{run.subscriptionCode}</b>
         <Tag color="purple" bordered={false}>Gói định kỳ</Tag>
       </div>

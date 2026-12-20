@@ -22,6 +22,8 @@ export function UpsellProductsSection() {
   const [edit, setEdit] = useState<UpsellRule | null>(null)
   const [open, setOpen] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [ruleSearch, setRuleSearch] = useState('')
+  const [ruleStatusFilter, setRuleStatusFilter] = useState('ALL')
   const list = useQuery({ queryKey: ['upsell-product-rules'], queryFn: upsellApi.rules })
   const menu = useQuery({ queryKey: ['upsell-menu'], queryFn: merchandisingApi.placementOverview })
   const recipes = useQuery({ queryKey: ['upsell-active-recipes'], queryFn: coreApi.activeRecipes })
@@ -121,15 +123,19 @@ export function UpsellProductsSection() {
         && other.anchorCoffeeId === r.anchorCoffeeId
         && other.upgradeCoffeeId === r.upgradeCoffeeId
         && other.upgradeType === r.upgradeType)
-      return <Space><Tag color={v === 'ACTIVE' ? 'green' : v === 'DRAFT' ? 'default' : 'orange'}>{v}</Tag>{duplicate && <Tag color="red">Trùng cặp</Tag>}</Space>
+      return <Space wrap>
+        <Tag color={v === 'ACTIVE' ? 'green' : v === 'DRAFT' ? 'default' : 'orange'}>{v === 'ACTIVE' ? 'ĐANG BẬT' : v === 'DRAFT' ? 'BẢN NHÁP' : 'TẠM DỪNG'}</Tag>
+        <Tag color={r.visibleNow === undefined ? 'default' : r.visibleNow ? 'blue' : 'orange'}>{r.visibleNow === undefined ? 'Chưa xác định' : r.visibleNow ? 'Đang hiển thị' : 'Chưa hiển thị'}</Tag>
+        {duplicate && <Tag color="red">Trùng cặp</Tag>}
+      </Space>
     } },
     {
       title: 'Thao tác', key: 'actions', render: (_: unknown, r: UpsellRule) => <Space wrap>
-        <Button size="small" disabled={r.status === 'ACTIVE'} onClick={() => start(r)}>Sửa</Button>
+        <Button size="small" title={r.status === 'ACTIVE' ? 'Tạm dừng quy tắc trước khi sửa' : undefined} disabled={r.status === 'ACTIVE'} onClick={() => start(r)}>Sửa</Button>
         <Button size="small" onClick={() => action(() => r.status === 'ACTIVE' ? upsellApi.pause(r.id) : upsellApi.activate(r.id))}>
           {r.status === 'ACTIVE' ? 'Tạm dừng' : 'Kích hoạt'}
         </Button>
-        <Button size="small" danger disabled={r.status === 'ACTIVE'} onClick={() => Modal.confirm({
+        <Button size="small" title={r.status === 'ACTIVE' ? 'Tạm dừng quy tắc trước khi xóa' : undefined} danger disabled={r.status === 'ACTIVE'} onClick={() => Modal.confirm({
           title: 'Xóa gợi ý sản phẩm này?',
           content: r.anchorName + ' → ' + r.upgradeName,
           okType: 'danger',
@@ -148,11 +154,25 @@ export function UpsellProductsSection() {
       <Typography.Paragraph type="secondary">
         Chọn sản phẩm khách đang xem và sản phẩm sẽ được giới thiệu trong cửa sổ chi tiết. Mỗi cặp sản phẩm chỉ tạo một quy tắc gợi ý.
       </Typography.Paragraph>
+      <Typography.Paragraph type="secondary" style={{ marginTop: -8 }}>
+        “Đang hiển thị” được tính theo danh sách khách nhận được lúc này: quy tắc đang bật, còn trong thời gian áp dụng, hai món còn bán và liên kết/công thức gợi ý còn hiệu lực. Gợi ý chỉ xuất hiện khi khách mở chi tiết sản phẩm gốc.
+      </Typography.Paragraph>
       {recipes.isError && <Typography.Paragraph type="danger">Không tải được danh sách công thức đang áp dụng. Hãy thử tải lại trang trước khi tạo quy tắc.</Typography.Paragraph>}
+      <Space wrap style={{ display: 'flex', marginBottom: 12 }}>
+        <Input.Search allowClear value={ruleSearch} onChange={e => setRuleSearch(e.target.value)} placeholder="Tìm theo tên quy tắc hoặc sản phẩm" style={{ width: 340 }} />
+        <Select value={ruleStatusFilter} onChange={setRuleStatusFilter} style={{ width: 170 }} options={[
+          { value: 'ALL', label: 'Mọi trạng thái' }, { value: 'DRAFT', label: 'Bản nháp' }, { value: 'ACTIVE', label: 'Đang hoạt động' }, { value: 'PAUSED', label: 'Tạm dừng' },
+        ]} />
+      </Space>
       <Table<UpsellRule>
         rowKey="id"
         loading={list.isLoading || menu.isLoading || recipes.isLoading}
-        dataSource={(list.data || []).filter(r => r.upgradeType === 'PREMIUM_VERSION')}
+        dataSource={(list.data || []).filter(r => {
+          const query = ruleSearch.trim().toLocaleLowerCase()
+          const searchable = `${r.name} ${r.anchorName} ${r.upgradeName}`.toLocaleLowerCase()
+          return r.upgradeType === 'PREMIUM_VERSION' && (!query || searchable.includes(query))
+            && (ruleStatusFilter === 'ALL' || r.status === ruleStatusFilter)
+        })}
         columns={columns}
         scroll={{ x: 960 }}
         pagination={{ pageSize: 8 }}

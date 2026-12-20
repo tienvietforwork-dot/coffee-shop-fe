@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { App, Button, Form, Input, Modal, Result, Spin, Steps } from 'antd'
@@ -7,6 +7,9 @@ import { errorMessage } from '@/api/client'
 import type { InvoiceBuyer, Order, OrderStatus } from '@/api/types'
 import { InvoiceBuyerFields } from '@/admin/components/InvoiceBuyerForm'
 import { ORDER_STATUS, ORDER_TYPE, PAYMENT_METHOD, PAYMENT_STATUS, SHIPMENT_STATUS, dateTime, money } from '@/lib/format'
+import { useOrderLive } from './useOrderLive'
+
+const FINAL: OrderStatus[] = ['COMPLETED', 'CANCELLED', 'REJECTED', 'NO_SHOW']
 
 function steps(order: Order): { key: OrderStatus; title: string }[] {
   const s: { key: OrderStatus; title: string }[] = [
@@ -26,15 +29,23 @@ export function OrderTrackingPage() {
   const qc = useQueryClient()
   const [cancelOpen, setCancelOpen] = useState(false)
   const [reason, setReason] = useState('')
+  const liveRef = useRef(false)
 
   const { data: order, isLoading, isError } = useQuery({
     queryKey: ['track', code],
     queryFn: () => publicApi.order(code),
-    refetchInterval: (q) => (q.state.data && ['COMPLETED', 'CANCELLED', 'REJECTED'].includes(q.state.data.status) ? false : 5000),
+    // có realtime thì chỉ tải lại thưa để phòng mất kết nối
+    refetchInterval: (q) => (q.state.data && FINAL.includes(q.state.data.status) ? false : liveRef.current ? 30000 : 5000),
   })
+  const finished = !!order && FINAL.includes(order.status)
+  const live = useOrderLive(code, !!order && !finished, (status) => {
+    qc.invalidateQueries({ queryKey: ['track', code] })
+    if (status === 'COMPLETED') qc.invalidateQueries({ queryKey: ['track-invoices', code] })
+  })
+  liveRef.current = live
 
   const completed = order?.status === 'COMPLETED'
-  const { data: invoices = [] } = useQuery({ queryKey: ['track-invoices', code], enabled: completed, queryFn: () => publicApi.invoices(code), refetchInterval: 15000 })
+  const { data: invoices = [] } = useQuery({ queryKey: ['track-invoices', code], enabled: completed || order?.status === 'NO_SHOW', queryFn: () => publicApi.invoices(code), refetchInterval: 15000 })
   const invoice = [...invoices].reverse().find((i) => i.kind !== 'ADJUSTMENT' && i.status !== 'REPLACED')
   const [invoiceOpen, setInvoiceOpen] = useState(false)
   const [invoiceForm] = Form.useForm()
@@ -63,7 +74,7 @@ export function OrderTrackingPage() {
   if (isLoading) return <div className="g-container g-page g-center"><Spin size="large" /></div>
   if (isError || !order) return <Result status="404" title="Không tìm thấy đơn hàng" extra={<Link to="/menu" className="g-cta">Về thực đơn</Link>} />
 
-  const closed = order.status === 'CANCELLED' || order.status === 'REJECTED'
+  const closed = order.status === 'CANCELLED' || order.status === 'REJECTED' || order.status === 'NO_SHOW'
   const st = steps(order)
   const current = Math.max(0, st.findIndex((s) => s.key === order.status))
 
@@ -75,7 +86,15 @@ export function OrderTrackingPage() {
           <h1>{order.orderCode}</h1>
           <span className="g-muted">{ORDER_TYPE[order.orderType]}{order.tableNo && ` · Bàn ${order.tableNo}`} · {dateTime(order.orderedAt)}</span>
         </div>
-        <span className={`g-status g-status-${order.status.toLowerCase()}`}>{ORDER_STATUS[order.status].text}</span>
+        <div style={{ textAlign: 'right' }}>
+          <span className={`g-status g-status-${order.status.toLowerCase()}`}>{ORDER_STATUS[order.status].text}</span>
+          {!finished && (
+            <div className="g-muted" style={{ fontSize: 12, marginTop: 6 }}>
+              <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 4, marginRight: 6, background: live ? '#52c41a' : '#bfbfbf' }} />
+              {live ? 'Cập nhật trực tiếp' : 'Tự cập nhật mỗi vài giây'}
+            </div>
+          )}
+        </div>
       </div>
 
       {closed ? (
@@ -86,7 +105,7 @@ export function OrderTrackingPage() {
         </div>
       ) : (
         <div className="g-panel">
-          <Steps labelPlacement="vertical" size="small" current={current} status={order.status === 'COMPLETED' ? 'finish' : 'process'} items={st.map((s) => ({ title: s.title }))} responsive />
+          <Steps className="g-track-steps" labelPlacement="vertical" size="small" current={current} status={order.status === 'COMPLETED' ? 'finish' : 'process'} items={st.map((s) => ({ title: s.title }))} responsive />
         </div>
       )}
 
@@ -130,7 +149,7 @@ export function OrderTrackingPage() {
         )}
       </div>
 
-      {completed && (
+      {(completed || invoice) && (
         <div className="g-panel">
           <h3>Hóa đơn điện tử</h3>
           {invoice ? (

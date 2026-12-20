@@ -25,6 +25,7 @@ import { RealtimeProvider } from '@/admin/RealtimeProvider'
 const DashboardPage = lazy(() => import('@/admin/pages/DashboardPage').then((m) => ({ default: m.DashboardPage })))
 const OrdersBoardPage = lazy(() => import('@/admin/pages/OrdersBoardPage').then((m) => ({ default: m.OrdersBoardPage })))
 const PosPage = lazy(() => import('@/admin/pages/PosPage').then((m) => ({ default: m.PosPage })))
+const CustomerDisplayPage = lazy(() => import('@/admin/CustomerDisplayPage').then((m) => ({ default: m.CustomerDisplayPage })))
 const ShipmentsPage = lazy(() => import('@/admin/pages/ShipmentsPage').then((m) => ({ default: m.ShipmentsPage })))
 const MyDeliveriesPage = lazy(() => import('@/admin/pages/MyDeliveriesPage').then((m) => ({ default: m.MyDeliveriesPage })))
 const SubscriptionsPage = lazy(() => import('@/admin/pages/SubscriptionsPage').then((m) => ({ default: m.SubscriptionsPage })))
@@ -38,21 +39,23 @@ const AuditLogsPage = lazy(() => import('@/admin/pages/AuditLogsPage').then((m) 
 const PaymentReconciliationPage = lazy(() => import('@/admin/pages/PaymentReconciliationPage').then((m) => ({ default: m.PaymentReconciliationPage })))
 const InvoicesPage = lazy(() => import('@/admin/pages/InvoicesPage').then((m) => ({ default: m.InvoicesPage })))
 const NotificationsPage = lazy(() => import('@/admin/pages/NotificationsPage').then((m) => ({ default: m.NotificationsPage })))
+const ChatbotPage = lazy(() => import('@/admin/pages/ChatbotPage').then((m) => ({ default: m.ChatbotPage })))
 const TablesPage = lazy(() => import('@/admin/pages/TablesPage').then((m) => ({ default: m.TablesPage })))
 const StaffPage = lazy(() => import('@/admin/pages/StaffPage').then((m) => ({ default: m.StaffPage })))
 const RolesPage = lazy(() => import('@/admin/pages/RolesPage').then((m) => ({ default: m.RolesPage })))
 const UsersPage = lazy(() => import('@/admin/pages/UsersPage').then((m) => ({ default: m.UsersPage })))
 const CustomerAnalyticsPage = lazy(() => import('@/admin/pages/CustomerAnalyticsPage').then(m => ({ default: m.CustomerAnalyticsPage })))
 const StatsPage = lazy(() => import('@/admin/pages/StatsPage').then((m) => ({ default: m.StatsPage })))
-const CustomersPage = lazy(() => import('@/admin/pages/crm/CustomersPage').then((m) => ({ default: m.CustomersPage })))
+const CustomerManagementPage = lazy(() => import('@/admin/pages/crm/CustomerManagementPage').then((m) => ({ default: m.CustomerManagementPage })))
 const InteractionsPage = lazy(() => import('@/admin/pages/crm/InteractionsPage').then((m) => ({ default: m.InteractionsPage })))
 const FeedbacksPage = lazy(() => import('@/admin/pages/crm/FeedbacksPage').then((m) => ({ default: m.FeedbacksPage })))
 const GroupsPage = lazy(() => import('@/admin/pages/crm/GroupsPage').then((m) => ({ default: m.GroupsPage })))
 const InsightsPage = lazy(() => import('@/admin/pages/crm/InsightsPage').then((m) => ({ default: m.InsightsPage })))
+const ReferralsPage = lazy(() => import('@/admin/pages/crm/ReferralsPage').then((m) => ({ default: m.ReferralsPage })))
+const CampaignsPage = lazy(() => import('@/admin/pages/crm/CampaignsPage').then((m) => ({ default: m.CampaignsPage })))
 const MerchandisingAnalyticsPage = lazy(() => import('@/admin/pages/MerchandisingAnalyticsPage').then(m => ({ default: m.MerchandisingAnalyticsPage })))
 const MerchandisingSchedulePage = lazy(() => import('@/admin/pages/MerchandisingSchedulePage').then(m => ({ default: m.MerchandisingSchedulePage })))
 const ProductPlacementPage = lazy(() => import('@/admin/pages/ProductPlacementPage').then((m) => ({ default: m.ProductPlacementPage })))
-const RecommendationPage = lazy(() => import('@/admin/pages/RecommendationPage').then(m => ({ default: m.RecommendationPage })))
 const UpsellPage = lazy(() => import('@/admin/pages/UpsellPage').then(m => ({ default: m.UpsellPage })))
 const ProductBundlesPage = lazy(() => import('@/admin/pages/ProductBundlesPage').then((m) => ({ default: m.ProductBundlesPage })))
 const PromotionsPage = lazy(() => import('@/admin/pages/promotions/PromotionsPage').then((m) => ({ default: m.PromotionsPage })))
@@ -78,8 +81,50 @@ const theme = {
   token: {
     colorPrimary: '#6f4e37',
     colorLink: '#8a5a3b',
-    borderRadius: 10,
+    colorSuccess: '#43805a',
+    colorWarning: '#c8873a',
+    colorError: '#bd5b4c',
+    colorText: '#2b211c',
+    colorTextSecondary: '#817268',
+    colorBorder: '#e7ddd2',
+    colorBorderSecondary: '#eee7df',
+    colorBgLayout: '#f7f4ef',
+    colorBgContainer: '#fffdfa',
+    borderRadius: 11,
+    borderRadiusLG: 17,
+    controlHeight: 40,
     fontFamily: "'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', sans-serif",
+  },
+  components: {
+    Button: {
+      borderRadius: 10,
+      primaryShadow: '0 5px 12px rgba(111, 78, 55, 0.16)',
+    },
+    Card: {
+      borderRadiusLG: 17,
+      bodyPadding: 20,
+      headerHeight: 54,
+      headerFontSize: 15,
+    },
+    Table: {
+      borderRadius: 12,
+      headerBg: '#f8f5f1',
+      headerColor: '#514239',
+      rowHoverBg: '#fbf7f2',
+      borderColor: '#eee6dd',
+      cellPaddingBlock: 13,
+      cellPaddingInline: 15,
+    },
+    Modal: {
+      borderRadiusLG: 17,
+      titleFontSize: 18,
+    },
+    Tabs: {
+      inkBarColor: '#c8873a',
+      itemSelectedColor: '#6f4e37',
+      itemHoverColor: '#9a6947',
+      itemActiveColor: '#4a2e20',
+    },
   },
 }
 
@@ -106,6 +151,8 @@ export default function App() {
 
               {/* Admin system */}
               <Route path="/admin/login" element={<LoginPage />} />
+              {/* màn hình khách ở quầy: nhận hóa đơn từ màn order tại quầy trên cùng trình duyệt */}
+              <Route path="/customer-display" element={<Suspense fallback={null}><CustomerDisplayPage /></Suspense>} />
               <Route element={<RequireAdmin />}>
                 <Route element={<RealtimeProvider><AdminLayout /></RealtimeProvider>}>
                   <Route element={<Suspense fallback={<div className="a-center"><Spin /></div>}><Outlet /></Suspense>}>
@@ -120,7 +167,7 @@ export default function App() {
                   <Route path="/admin/merchandising-analytics" element={<Guard perm="stats"><MerchandisingAnalyticsPage /></Guard>} />
                   <Route path="/admin/merchandising-schedule" element={<Guard perm="menu"><MerchandisingSchedulePage /></Guard>} />
                   <Route path="/admin/product-placement" element={<Guard perm="menu"><ProductPlacementPage /></Guard>} />
-                  <Route path="/admin/recommendation" element={<Guard perm="menu"><RecommendationPage /></Guard>} />
+                  <Route path="/admin/recommendation" element={<Navigate to="/admin/upsell" replace />} />
                   <Route path="/admin/upsell" element={<Guard perm="menu"><UpsellPage /></Guard>} />
                   <Route path="/admin/cross-sell" element={<Navigate to="/admin" replace />} />
                   <Route path="/admin/product-bundles" element={<Guard perm="menu"><ProductBundlesPage /></Guard>} />
@@ -134,12 +181,16 @@ export default function App() {
                   <Route path="/admin/delivery-zones" element={<Navigate to="/admin/shipments?tab=fee" replace />} />
                   <Route path="/admin/invoices" element={<Guard perm="invoices"><InvoicesPage /></Guard>} />
                   <Route path="/admin/notifications" element={<Guard perm="notifications"><NotificationsPage /></Guard>} />
+                  <Route path="/admin/chatbot" element={<Guard perm="chatbot"><ChatbotPage /></Guard>} />
                   <Route path="/admin/tables" element={<Guard perm="tables"><TablesPage /></Guard>} />
-                  <Route path="/admin/crm/customers" element={<Guard perm="crm.customers"><CustomersPage /></Guard>} />
+                  <Route path="/admin/crm/customers" element={<Guard perm="crm.customers"><CustomerManagementPage /></Guard>} />
+                  <Route path="/admin/crm/customer-quality" element={<Guard perm="crm.customers"><CustomerManagementPage legacyQualityRoute /></Guard>} />
                   <Route path="/admin/crm/interactions" element={<Guard perm="crm.interactions"><InteractionsPage /></Guard>} />
                   <Route path="/admin/crm/feedbacks" element={<Guard perm="crm.feedbacks"><FeedbacksPage /></Guard>} />
                   <Route path="/admin/crm/groups" element={<Guard perm="crm.groups"><GroupsPage /></Guard>} />
                   <Route path="/admin/crm/insights" element={<Guard perm="crm.insights"><InsightsPage /></Guard>} />
+                  <Route path="/admin/crm/referrals" element={<Guard perm="crm.groups"><ReferralsPage /></Guard>} />
+                  <Route path="/admin/crm/campaigns" element={<Guard perm="crm.groups"><CampaignsPage /></Guard>} />
                   <Route path="/admin/promotions" element={<Guard perm="promotions"><PromotionsPage /></Guard>} />
                   <Route path="/admin/vouchers" element={<Guard perm="vouchers"><VouchersPage /></Guard>} />
                   <Route path="/admin/vouchers/voucher-templates" element={<Guard perm="vouchers"><VouchersPage /></Guard>} />
