@@ -39,8 +39,8 @@ export interface VoucherBundleSavePayload { id?: number; code?: string; name: st
 export interface VoucherTemplates { id: number; name: string; voucherId?: number; voucherName?: string; customerType?: VoucherTemplateCustomerType; customerGroupId?: number | null; customerGroupName?: string; orderType: VoucherTemplateOrderType; completedOrderCount?: number | null; minOrderAmount?: number | null; requiredPoints: number; maxQuantity: number; redeemedQuantity?: number; voucherQuantity?: number; voucherMaxQuantity?: number; startDate: string; endDate: string; status?: VoucherTemplateStatus | string; }
 export interface VoucherDetailPage { content: VoucherDetail[]; totalElements: number; totalPages: number; size: number; number: number; first: boolean; last: boolean; }
 export interface PromotionAnalyticsResponse { vouchers: { issued: number; used: number; usageRate: number; discountTotal: number; }; baseline: { avgOrderValue: number }; promotions: Array<{ id: number; name: string; status: PromotionStatus | string; orders: number; revenue: number; discountTotal: number; avgOrderValue: number; roi?: number | null; }>; }
-export interface VoucherAnalyticsSummary { issuedCount: number; redeemedCount: number; conversionRatePct: number; ordersWithoutVoucher: number; grossRevenueWithoutVoucher: number; discountCost: number; netRevenueWithVoucher: number; avgOrderValueWithVoucher: number; avgOrderValueWithoutVoucher: number; aovLiftPct: number; estimatedMaxExposure: number; }
-export interface VoucherTimeSeriesPoint { date: string; issuedCount: number; redeemedCount: number; conversionRatePct: number; discountCost: number; netRevenue: number; }
+export interface VoucherAnalyticsSummary { issuedCount: number; redeemedCount: number; conversionRatePct: number; ordersWithoutVoucher: number; grossRevenueWithoutVoucher: number; discountCost: number; netRevenueWithVoucher: number; bundleSoldCount: number; bundleRevenue: number; totalRevenue: number; avgOrderValueWithVoucher: number; avgOrderValueWithoutVoucher: number; aovLiftPct: number; estimatedMaxExposure: number; }
+export interface VoucherTimeSeriesPoint { date: string; issuedCount: number; redeemedCount: number; conversionRatePct: number; discountCost: number; netRevenue: number; bundleRevenue: number; totalRevenue: number; }
 export interface VoucherCampaignRow { voucherId: number; code: string; name: string; status: PromotionStatus; voucherScope: VoucherScope; discountType: PromotionType; discountValue: number; customerGroupName?: string | null; issuedCount: number; redeemedCount: number; conversionRatePct: number; discountCost: number; netRevenue: number; avgOrderValue: number; estimatedMaxExposure: number; dailySeries?: VoucherTimeSeriesPoint[]; }
 export interface VoucherAnalyticsResponse { summary: VoucherAnalyticsSummary; campaigns: VoucherCampaignRow[]; timeSeries: VoucherTimeSeriesPoint[]; }
 export interface VoucherCompareDayPoint { dayIndex: number; dayLabel: string; date: string; issuedCount: number; redeemedCount: number; conversionRatePct: number; discountCost: number; netRevenue: number; }
@@ -123,8 +123,36 @@ export const promotionsApi = {
   remove: (id: number) => { validatePositiveInt(id, 'ID đợt giảm giá không hợp lệ'); return apiClient.delete(`${PROMOTIONS_ENDPOINT}/${id}/remove`).then(r => r.data); },
   delete: (id: number) => { validatePositiveInt(id, 'ID đợt giảm giá không hợp lệ'); return apiClient.delete(`${PROMOTIONS_ENDPOINT}/${id}`).then(r => r.data); },
   analytics: (from?: string, to?: string) => apiClient.get<PromotionAnalyticsResponse>(PROMOTION_ANALYTICS_ENDPOINT, { params: { from, to } }).then(r => r.data),
-  voucherAnalytics: (params: VoucherAnalyticsParams) => apiClient.get<VoucherAnalyticsResponse>(VOUCHER_ANALYTICS_ENDPOINT, { params }).then(r => r.data),
-  compareVouchersByDay: (params: VoucherCompareParams) => { const cleanIds = Array.from(new Set(params.voucherIds.filter(id => Number.isSafeInteger(id) && id > 0))); if (cleanIds.length === 0) { return Promise.reject(new Error('Vui lòng chọn ít nhất 1 voucher hợp lệ để so sánh')); } return apiClient .get<VoucherCompareResponse>(`${VOUCHER_ANALYTICS_ENDPOINT}/compare`, { params: { voucherIds: cleanIds.join(','), ...(params.fromDate ? { fromDate: params.fromDate } : {}), ...(params.toDate ? { toDate: params.toDate } : {}), }, }) .then(r => r.data); },
+ voucherAnalytics: (params: VoucherAnalyticsParams) =>
+  apiClient
+    .get<VoucherAnalyticsResponse>(VOUCHER_ANALYTICS_ENDPOINT, { params })
+    .then((r) => {
+      const data = r.data;
+      const summary = data.summary;
+      const netWithVoucher = summary.netRevenueWithVoucher ?? 0;
+      const grossWithoutVoucher = summary.grossRevenueWithoutVoucher ?? 0;
+      const bundleRevenue = summary.bundleRevenue ?? 0;
+
+      return {
+        ...data,
+        summary: {
+          ...summary,
+          bundleSoldCount: summary.bundleSoldCount ?? 0,
+          bundleRevenue,
+          totalRevenue: summary.totalRevenue ?? netWithVoucher + bundleRevenue,
+        },
+        timeSeries: (data.timeSeries ?? []).map((pt) => {
+          const net = pt.netRevenue ?? 0;
+          const bundle = pt.bundleRevenue ?? 0;
+          return {
+            ...pt,
+            bundleRevenue: bundle,
+            totalRevenue: pt.totalRevenue ?? net + bundle,
+          };
+        }),
+      };
+    }),
+ compareVouchersByDay: (params: VoucherCompareParams) => { const cleanIds = Array.from(new Set(params.voucherIds.filter(id => Number.isSafeInteger(id) && id > 0))); if (cleanIds.length === 0) { return Promise.reject(new Error('Vui lòng chọn ít nhất 1 voucher hợp lệ để so sánh')); } return apiClient .get<VoucherCompareResponse>(`${VOUCHER_ANALYTICS_ENDPOINT}/compare`, { params: { voucherIds: cleanIds.join(','), ...(params.fromDate ? { fromDate: params.fromDate } : {}), ...(params.toDate ? { toDate: params.toDate } : {}), }, }) .then(r => r.data); },
   exportVoucherAnalytics: (format: VoucherExportFormat, params: VoucherAnalyticsExportParams): Promise<void> => downloadVoucherAnalyticsReport(format, params),
   vouchers: () => apiClient.get<VoucherResponseDto[]>(VOUCHERS_ENDPOINT).then(r => r.data.map(normalizeVoucher)),
   saveVoucher: ({ id, ...payload }: VoucherSavePayload) => { if (id !== undefined) validatePositiveInt(id, 'ID voucher không hợp lệ'); const request = id ? apiClient.put<VoucherResponseDto>(`${VOUCHERS_ENDPOINT}/${id}`, payload) : apiClient.post<VoucherResponseDto>(VOUCHERS_ENDPOINT, payload); return request.then(r => normalizeVoucher(r.data)); },
