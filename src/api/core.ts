@@ -5,7 +5,7 @@ import type {
   Order, OrderChannel, OrderStatus, OrderStatusChange, OrderType, Payment, PaymentMethod, PriceQuote, Recipe, Shipment, ShipmentStatus,
   Staff, TableBoard, TableStatus, User, WorkStatus,
   CashShift, WorkShift, ShiftAssignment, Timesheet, AuditLog, PaymentTransaction, DeliverySettings, DeliveryArea, ShipmentEvent, ShipperStat, RoutePlan, ScheduleRow, Subscription, SubscriptionPayload, SubscriptionStatus,
-  Invoice, InvoiceBuyer, InvoiceSettings, NotificationTemplate, NotificationMessage, TableStats,
+  Invoice, InvoiceBuyer, InvoiceSettings, NotificationTemplate, NotificationMessage, NotificationChannels, TableStats,
 } from './types'
 
 const get = <T,>(url: string, params?: object) => apiClient.get<T>(url, { params }).then((r) => r.data)
@@ -243,6 +243,8 @@ export const coreApi = {
   notificationMessages: (p: { from: string; to: string; status?: NotificationMessage['status']; phone?: string }) =>
     get<NotificationMessage[]>('/notifications/messages', p),
   resendNotification: (id: number) => post<NotificationMessage>(`/notifications/messages/${id}/resend`),
+  notificationChannels: () => get<NotificationChannels>('/notifications/channels'),
+  testNotification: (phone: string) => post<NotificationMessage>('/notifications/test', { phone }),
 
   lookupCustomer: (phone: string) => get<CustomerLookup>('/customers/lookup', { phone }),
 }

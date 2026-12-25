@@ -47,12 +47,15 @@ export function NotificationsPage() {
   const params = { from: range[0].format('YYYY-MM-DD'), to: range[1].format('YYYY-MM-DD'), status, phone: phone || undefined }
   const { data: messages = [], isLoading } = useQuery({ queryKey: ['notification-messages', params], enabled: tab === 'log', queryFn: () => coreApi.notificationMessages(params) })
   const { data: templates = [] } = useQuery({ queryKey: ['notification-templates'], queryFn: coreApi.notificationTemplates })
+  const { data: channels } = useQuery({ queryKey: ['notification-channels'], queryFn: coreApi.notificationChannels })
+  const [testOpen, setTestOpen] = useState(false)
+  const test = useAction(coreApi.testNotification, [['notification-messages']], '')
   const resend = useAction(coreApi.resendNotification, [['notification-messages']], 'Đã đưa lại vào hàng đợi')
   const update = useAction((v: { code: string } & Partial<NotificationTemplate>) => coreApi.updateNotificationTemplate(v.code, v), [['notification-templates']], 'Đã lưu mẫu tin')
   const [edit, setEdit] = useState<NotificationTemplate | null>(null)
   const [form] = Form.useForm()
   const content = (Form.useWatch('smsContent', form) as string | undefined) ?? ''
-  const name = (code: string) => templates.find((t) => t.code === code)?.name ?? code
+  const name = (code: string) => code === 'TEST' ? 'Tin thử' : templates.find((t) => t.code === code)?.name ?? code
   const textRef = useRef<TextAreaRef>(null)
 
   /** chèn biến vào chỗ con trỏ đang đứng */
@@ -71,6 +74,16 @@ export function NotificationsPage() {
   return (
     <>
       <PageHeader title="Thông báo Zalo / SMS / Email" subtitle="Thông báo theo đơn qua Zalo ZNS, SMS và email: xác nhận, sẵn sàng, đang giao, hoàn tất, hủy" />
+      {channels && (
+        <Space wrap style={{ marginBottom: 12, display: 'flex' }}>
+          <ChannelTag label="SMS" live={channels.smsLive} via={channels.smsProvider === 'ANDROID' ? 'SIM của quán' : 'eSMS'} />
+          <ChannelTag label="Zalo" live={channels.znsLive} via="eSMS" />
+          <ChannelTag label="Email" live={channels.emailLive} />
+          <Tooltip title={channels.smsLive ? undefined : 'Chưa cấu hình kênh SMS thật'}>
+            <Button size="small" disabled={!channels.smsLive} onClick={() => { test.reset(); setTestOpen(true) }}>Gửi thử SMS</Button>
+          </Tooltip>
+        </Space>
+      )}
       <Segmented value={tab} onChange={(v) => setTab(v as typeof tab)} style={{ marginBottom: 12 }}
         options={[{ value: 'log', label: 'Nhật ký gửi' }, { value: 'templates', label: 'Mẫu tin' }]} />
       {tab === 'log' && <>
@@ -88,8 +101,8 @@ export function NotificationsPage() {
             { title: 'Gửi tới', render: (_, m) => m.email ?? m.phone },
             { title: 'Kênh', dataIndex: 'channel', render: (v) => (v ? <Tag color={CHANNEL_COLOR[v as string] ?? 'default'}>{v}</Tag> : '—') },
             { title: 'Nội dung', dataIndex: 'content', ellipsis: true },
-            { title: 'Trạng thái', render: (_, m) => <><Tag color={STATUS[m.status].color}>{STATUS[m.status].text}</Tag>{m.error && <div className="small a-limit">{m.error}</div>}</> },
-            { title: '', render: (_, m) => m.status === 'FAILED' && <Button size="small" onClick={() => resend.mutate(m.id)}>Gửi lại</Button> },
+            { title: 'Trạng thái', render: (_, m) => <>{m.providerRef?.startsWith('SIM-') ? <Tag>Mô phỏng</Tag> : <Tag color={STATUS[m.status].color}>{STATUS[m.status].text}</Tag>}{m.error && <div className="small a-limit">{m.error}</div>}</> },
+            { title: '', render: (_, m) => m.status === 'FAILED' && m.templateCode !== 'TEST' && <Button size="small" onClick={() => resend.mutate(m.id)}>Gửi lại</Button> },
           ]} />
       </>}
       {tab === 'templates' && <>
@@ -115,6 +128,16 @@ export function NotificationsPage() {
             { title: '', render: (_, t) => <Button size="small" onClick={() => { setEdit(t); form.setFieldsValue(t) }}>Sửa</Button> },
           ]} />
       </>}
+      <Modal open={testOpen} title="Gửi thử SMS" footer={null} destroyOnHidden onCancel={() => setTestOpen(false)}>
+        <Form layout="vertical" onFinish={(v: { phone: string }) => test.mutate(v.phone)}>
+          <Form.Item name="phone" label="Số điện thoại nhận" extra="Gửi một tin thật, tính cước như SMS thường" rules={[{ required: true, message: 'Nhập số điện thoại' }]}>
+            <Input inputMode="tel" placeholder="VD: 0912345678" />
+          </Form.Item>
+          {test.data && <Alert showIcon style={{ marginBottom: 12 }} type={test.data.error ? 'error' : 'success'}
+            message={test.data.error ?? 'Đã giao tin cho nhà cung cấp, kiểm tra điện thoại nhận'} />}
+          <Button type="primary" htmlType="submit" block loading={test.isPending}>Gửi</Button>
+        </Form>
+      </Modal>
       <Modal open={!!edit} width={640} title={edit && `Mẫu tin · ${edit.name}`} onCancel={() => setEdit(null)} destroyOnHidden
         footer={<Button type="primary" loading={update.isPending} disabled={unknown.length > 0} onClick={() => form.submit()}>Lưu</Button>}>
         <Form form={form} layout="vertical" onFinish={(v) => update.mutate({ code: edit!.code, ...v }, { onSuccess: () => setEdit(null) })}>
@@ -151,4 +174,8 @@ export function NotificationsPage() {
       </Modal>
     </>
   )
+}
+
+function ChannelTag({ label, live, via }: { label: string; live: boolean; via?: string }) {
+  return <Tag color={live ? 'green' : 'gold'}>{label}: {live ? `gửi thật${via ? ` qua ${via}` : ''}` : 'mô phỏng'}</Tag>
 }
