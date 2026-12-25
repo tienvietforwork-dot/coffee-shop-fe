@@ -11,6 +11,7 @@ import { crmApi } from '@/api/crm';
 import { promotionsApi, type CustomerGroupStatus, type PromotionStatus, type Voucher, type VoucherBundle, type VoucherBundleItem, type VoucherBundleSavePayload } from '@/api/promotions';
 import { money } from '@/lib/format';
 import { CUSTOMER_GROUP } from './Promotion';
+import { SellBundleModal } from './SellBundleModal';
 type BundleActionPayload = { id: number; op: 'activateVoucherBundle' | 'pauseVoucherBundle' | 'endVoucherBundle' | 'cloneVoucherBundle' | 'removeVoucherBundle'; };
 type RawVoucherBundleItem = VoucherBundleItem & { voucher_id?: number | string; quantity_per_bundle?: number; bundle_item_value?: number; };
 type VoucherBundleResponseDto = { id?: number; code: string; name: string; price: number; bundleValue: number; validDays: number; quantity: number; maxQuantity: number; customerGroupStatus: CustomerGroupStatus; customerGroupId?: number | null; status: PromotionStatus; voucherBundleItem?: RawVoucherBundleItem[]; voucherBundleItems?: RawVoucherBundleItem[]; items?: RawVoucherBundleItem[]; bundleItems?: RawVoucherBundleItem[]; voucherBundleItemResponses?: RawVoucherBundleItem[]; bundleItemList?: RawVoucherBundleItem[]; customerGroupName?: string | null; data?: VoucherBundleResponseDto; };
@@ -37,6 +38,7 @@ export default function VoucherBundleTab() {
   const [groupFilterOpen, setGroupFilterOpen] = useState(false);
   const [editBundle, setEditBundle] = useState<VoucherBundleDetailDto | null>(null);
   const [detailBundle, setDetailBundle] = useState<VoucherBundleDetailDto | null>(null);
+  const [sellBundle, setSellBundle] = useState<VoucherBundle | null>(null);
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
   const [bulkModalOpen, setBulkModalOpen] = useState(false);
   const customerGroupStatus = Form.useWatch('customerGroupStatus', form) ?? 'ALL';
@@ -76,7 +78,7 @@ export default function VoucherBundleTab() {
         const canEdit = record.status === 'DRAFT' || record.status === 'PAUSED';
         const menuItems: MenuProps['items'] = [
           ...(record.status === 'DRAFT' || record.status === 'PAUSED' ? [{ key: 'activateVoucherBundle', label: 'Kích hoạt' }] : []),
-          ...(record.status === 'ACTIVE' ? [{ key: 'pauseVoucherBundle', label: 'Tạm dừng' }] : []),
+          ...(record.status === 'ACTIVE' ? [{ key: 'sellVoucherBundle', label: 'Đăng ký cho khách' }, { key: 'pauseVoucherBundle', label: 'Tạm dừng' }] : []),
           ...(record.status === 'ACTIVE' || record.status === 'PAUSED' ? [{ key: 'endVoucherBundle', label: 'Kết thúc', danger: true }] : []), { key: 'cloneVoucherBundle', label: 'Nhân bản' },
         ];
         return (
@@ -88,6 +90,7 @@ export default function VoucherBundleTab() {
                 items: menuItems,
                 onClick: ({ key }) => {
                   if (record.id === undefined) return;
+                  if (key === 'sellVoucherBundle') { setSellBundle(record); return; }
                   if ( key === 'activateVoucherBundle' || key === 'pauseVoucherBundle' || key === 'endVoucherBundle' || key === 'cloneVoucherBundle' ) {
                     const targetId = record.id;
                     bundleAction.mutate(
@@ -186,6 +189,8 @@ const isTableLoading = bundlesQuery.isLoading || bundlesQuery.isFetching || save
           <Button type="primary" htmlType="submit" block loading={saveBundle.isPending} style={{ marginTop: 16 }}> Lưu gói voucher </Button>
         </Form>
       </Modal>
+
+      <SellBundleModal bundle={sellBundle} onClose={() => setSellBundle(null)} />
 
       <Modal title="Sửa số lượng hàng loạt" open={bulkModalOpen} okText="Áp dụng" cancelText="Hủy" destroyOnHidden onOk={handleBulkUpdateQty} onCancel={() => setBulkModalOpen(false)} >
         <Form form={bulkQtyForm} layout="vertical" initialValues={{ quantityPerBundle: 1 }}> <Form.Item name="quantityPerBundle" label="Số lượng / gói mới" rules={[{ required: true, message: 'Nhập số lượng' }, { type: 'number', min: 1 }]} > <InputNumber min={1} style={{ width: '100%' }} /> </Form.Item> </Form>
