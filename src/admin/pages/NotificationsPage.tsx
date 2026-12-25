@@ -13,7 +13,7 @@ const STATUS: Record<NotificationMessage['status'], { text: string; color: strin
   PENDING: { text: 'Chờ gửi', color: 'gold' }, SENT: { text: 'Đã gửi', color: 'blue' }, DELIVERED: { text: 'Đã nhận', color: 'green' }, FAILED: { text: 'Lỗi', color: 'red' },
 }
 
-const CHANNEL_COLOR: Record<string, string> = { ZNS: 'blue', SMS: 'purple', EMAIL: 'green' }
+const CHANNEL_COLOR: Record<string, string> = { ZALO: 'blue', ZNS: 'blue', SMS: 'purple', EMAIL: 'green' }
 
 /** biến BE điền vào nội dung (CustomerNotificationService) + giá trị mẫu để xem trước */
 const VARS: { key: string; label: string; sample: string; only?: string }[] = [
@@ -77,7 +77,7 @@ export function NotificationsPage() {
       {channels && (
         <Space wrap style={{ marginBottom: 12, display: 'flex' }}>
           <ChannelTag label="SMS" live={channels.smsLive} via={channels.smsProvider === 'ANDROID' ? 'SIM của quán' : 'eSMS'} />
-          <ChannelTag label="Zalo" live={channels.znsLive} via="eSMS" />
+          <ChannelTag label="Zalo" live={!!channels.zaloBotLive || channels.znsLive} via={channels.zaloBotLive ? 'Zalo Bot' : 'eSMS'} />
           <ChannelTag label="Email" live={channels.emailLive} />
           <Tooltip title={channels.smsLive ? undefined : 'Chưa cấu hình kênh SMS thật'}>
             <Button size="small" disabled={!channels.smsLive} onClick={() => { test.reset(); setTestOpen(true) }}>Gửi thử SMS</Button>

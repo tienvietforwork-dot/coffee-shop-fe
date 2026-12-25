@@ -62,6 +62,9 @@ export const publicApi = {
   addressSuggest: (q: string, area?: { ward?: string; province?: string }) =>
     apiClient.get<string[]>('/public/address-suggest', { params: { q, ...area } }).then((r) => r.data),
 
+  /** nối Zalo của khách với đơn: link mở bot + mã khách nhắn cho bot */
+  zaloLink: (code: string) => apiClient.post<{ available: boolean; linked: boolean; botLink?: string; code?: string }>(`/public/orders/${encodeURIComponent(code)}/zalo-link`).then((r) => r.data),
+
   invoices: (code: string) => apiClient.get<Array<Record<string, any>>>(`/public/orders/${encodeURIComponent(code)}/invoices`).then((r) => r.data),
 
   requestInvoice: (code: string, buyer: object) => apiClient.post<Record<string, any>>(`/public/orders/${encodeURIComponent(code)}/invoice-request`, buyer).then((r) => r.data),
