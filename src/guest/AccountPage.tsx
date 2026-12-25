@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { App, Alert, Button, Checkbox, Collapse, Empty, Form, Input, List, Rate, Select, Spin, Tabs, Tag, Typography } from 'antd'
+import { App, Alert, Button, Checkbox, Collapse, Empty, Form, Input, List, Rate, Select, Spin, Switch, Tabs, Tag, Typography } from 'antd'
 import { accountApi } from '@/api/auth'
 import { crmApi, type CustomerPortalFeedback, type CustomerPortalInteraction, type FeedbackReply } from '@/api/crm'
+import { crmProgramsApi } from '@/api/crmPrograms'
 import { errorMessage } from '@/api/client'
 import { useAuthStore } from '@/store/authStore'
 import { usePerm, P } from '@/lib/perm'
@@ -50,6 +51,7 @@ export function AccountPage() {
   const portalInteractions = useQuery({ queryKey: ['customer-portal-interactions'], queryFn: crmApi.customerPortalInteractions, enabled, retry: false })
   const referralInfo = useQuery({ queryKey: ['customer-referral-info'], queryFn: crmApi.customerReferralInfo, enabled, retry: false })
   const myReferrals = useQuery({ queryKey: ['customer-my-referrals'], queryFn: crmApi.myReferrals, enabled, retry: false })
+  const notificationPreferences = useQuery({ queryKey: ['customer-notification-preferences'], queryFn: crmProgramsApi.myPreferences, enabled, retry: false })
   const sendSurvey = useMutation({
     mutationFn: (values: any) => crmApi.submitFeedbackSurvey({
       ...values,
@@ -67,6 +69,11 @@ export function AccountPage() {
     mutationFn: (code: string) => crmApi.claimReferralCode(code),
     onSuccess: () => { referralClaimForm.resetFields(); message.success('Đã ghi nhận mã giới thiệu'); qc.invalidateQueries({ queryKey: ['customer-my-referrals'] }) },
     onError: (error) => message.error(errorMessage(error)),
+  })
+  const saveNotificationPreference = useMutation({
+    mutationFn: ({ channel, consent }: { channel: string; consent: boolean }) => crmProgramsApi.savePreference({ channel, consent }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['customer-notification-preferences'] }); message.success('Đã lưu lựa chọn nhận thông báo') },
+    onError: (e) => message.error(errorMessage(e)),
   })
 
   if (!isAuthenticated) return <Navigate to="/" replace />
@@ -214,6 +221,21 @@ export function AccountPage() {
                     />}
                   </>
                 ),
+          },
+          {
+            key: 'notifications', label: 'Nhận thông báo', children: (
+              <>
+                <Alert type="info" showIcon style={{ marginBottom: 16 }} message="Bạn chọn có thể thay đổi lại bất cứ lúc nào." description="Chỉ những kênh bạn đồng ý mới được dùng cho chương trình chăm sóc CRM." />
+                {notificationPreferences.isError ? <Alert type="error" showIcon message="Chưa tải được lựa chọn nhận thông báo" description={errorMessage(notificationPreferences.error)} /> : <List
+                  loading={notificationPreferences.isLoading}
+                  dataSource={[['EMAIL', 'Email'], ['SMS', 'Tin nhắn SMS'], ['ZALO', 'Tin nhắn Zalo'], ['IN_APP', 'Thông báo trong tài khoản']]}
+                  renderItem={([channel, label]) => {
+                    const current = notificationPreferences.data?.find((x: any) => x.channel === channel)?.consent === true
+                    return <List.Item key={channel} extra={<Switch checked={current} loading={saveNotificationPreference.isPending} onChange={(consent) => saveNotificationPreference.mutate({ channel, consent })} />}>{label}</List.Item>
+                  }}
+                />}
+              </>
+            ),
           },
           {
             key: 'profile', label: 'Thông tin', children: p && (

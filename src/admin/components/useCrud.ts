@@ -8,9 +8,9 @@ export function useAction<TVars, TRes = unknown>(fn: (v: TVars) => Promise<TRes>
   const { message } = App.useApp()
   return useMutation({
     mutationFn: fn,
-    onSuccess: () => {
+    onSuccess: async () => {
       if (okText) message.success(okText)
-      invalidate.forEach((k) => qc.invalidateQueries({ queryKey: k }))
+      await Promise.all(invalidate.map((k) => qc.invalidateQueries({ queryKey: k })))
     },
     onError: (e) => message.error(errorMessage(e)),
   })
