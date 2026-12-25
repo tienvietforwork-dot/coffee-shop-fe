@@ -30,6 +30,7 @@ export default function MegaSaverTab({ compact = false, onSelectBundle, onBuyBun
         const remaining = bundle.maxQuantity > 0 ? Math.max(0, bundle.maxQuantity - (bundle.quantity ?? 0)) : null;
         const soldOut = remaining !== null && remaining <= 0;
         const bundleKey = String(bundle.id ?? `${bundle.code}-${index}`);
+        const counterOnly = !externalRegister && bundle.price > 0; // gói có phí: trả tiền tại quầy, nhân viên đăng ký
         const isBuying = activeRegisteringId != null && bundle.id === activeRegisteringId;
         const isExpanded = Boolean(expandedIds[bundleKey]);
         const primaryItem = items[0];
@@ -40,7 +41,7 @@ export default function MegaSaverTab({ compact = false, onSelectBundle, onBuyBun
             <div className="g-be-head"> <div className="g-be-icon"> <GiftOutlined /> </div> <h4 className="g-be-title">{bundle.name}</h4> </div>
             <div className="g-be-submeta"> <div className="g-be-value-line"> <span>Trị giá đến</span> <strong className="g-be-value-green">{money(bundle.bundleValue)}</strong> <span className="g-be-dot">•</span> <span>{bundle.validDays} ngày</span> </div> {hasMoreItems ? ( <button type="button" className="g-be-more-link" onClick={() => toggleExpand(bundleKey)}> {isExpanded ? 'Thu gọn' : 'Xem thêm'} </button> ) : ( onSelectBundle && ( <button type="button" className="g-be-more-link" onClick={() => onSelectBundle(bundle)}> Chi tiết </button> ) )} </div>
             {primaryItem && ( <div className="g-be-item-row"> <span className="g-be-item-text">{formatItemLabel(primaryItem)}</span> <span className="g-be-qty-badge">x{primaryItem.quantityPerBundle}</span> </div> )} {isExpanded && extraItems.length > 0 && ( <div className="g-be-extra-items"> {extraItems.map((item, idx) => ( <div key={item.id ?? `${item.voucherId}-${idx}`} className="g-be-item-row"> <span className="g-be-item-text">{formatItemLabel(item)}</span> <span className="g-be-qty-badge">x{item.quantityPerBundle}</span> </div> ))} </div> )}
-            <div className="g-be-footer"> <div className="g-be-price">{money(bundle.price)}</div> <button type="button" className="g-be-register-btn" disabled={soldOut || isBuying} onClick={() => handleClickRegister(bundle)}> {isBuying ? 'Đang xử lý...' : soldOut ? 'Hết gói' : 'Đăng ký'} </button> </div>
+            <div className="g-be-footer"> <div className="g-be-price">{money(bundle.price)}</div> <button type="button" className="g-be-register-btn" disabled={soldOut || isBuying || counterOnly} onClick={() => handleClickRegister(bundle)}> {isBuying ? 'Đang xử lý...' : soldOut ? 'Hết gói' : counterOnly ? 'Mua tại quầy' : 'Đăng ký'} </button> </div>
           </article>
         );
       })}
