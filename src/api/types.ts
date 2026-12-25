@@ -669,7 +669,7 @@ export interface InvoiceBuyer {
 }
 export interface NotificationTemplate { code: string; name: string; enabled: boolean; znsTemplateId?: string; smsContent: string; smsFallback: boolean; emailEnabled: boolean; updatedBy?: string }
 /** kênh nào gửi thật; false = đang mô phỏng */
-export interface NotificationChannels { smsLive: boolean; smsProvider?: 'ANDROID' | 'ESMS'; znsLive: boolean; emailLive: boolean }
+export interface NotificationChannels { smsLive: boolean; smsProvider?: 'ANDROID' | 'ESMS'; znsLive: boolean; emailLive: boolean; zaloBotLive?: boolean }
 export interface NotificationMessage {
   id: number; orderCode?: string; templateCode: string; phone: string; email?: string; status: 'PENDING' | 'SENT' | 'DELIVERED' | 'FAILED'
   channel?: 'ZNS' | 'SMS' | 'EMAIL'; content?: string; attempts: number; providerRef?: string; error?: string; sentAt?: string; createdAt: string

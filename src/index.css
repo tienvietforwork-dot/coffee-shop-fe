@@ -162,6 +162,19 @@ img { max-width: 100%; }
 .g-panel { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; margin-bottom: 16px; }
 .g-panel h3 { font-size: 16px; margin: 0 0 14px; color: var(--espresso); }
 .g-panel h3:not(:first-child) { margin-top: 26px; }
+/* nối Zalo: máy tính hiện QR để quét, điện thoại hiện nút mở Zalo */
+.g-zalo { display: flex; align-items: center; gap: 22px; }
+.g-zalo-qr { flex: none; line-height: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #fff; }
+.g-zalo-body p { margin: 0 0 8px; }
+.g-zalo-body h3 { margin-bottom: 8px; }
+.g-zalo-code { font-size: 32px; font-weight: 700; letter-spacing: 6px; color: var(--espresso); font-variant-numeric: tabular-nums; margin-bottom: 10px; user-select: all; }
+.g-zalo .g-zalo-tap { display: none; }
+@media (hover: none) and (pointer: coarse), (max-width: 600px) {
+  .g-zalo-qr, .g-zalo .g-zalo-scan { display: none; }
+  .g-zalo .g-zalo-tap { display: block; }
+  .g-zalo-body { width: 100%; }
+  .g-zalo .ant-btn { width: 100%; margin-bottom: 10px; }
+}
 .g-survey { max-width: 760px; margin: 0 auto; padding: 18px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); }
 .g-survey-guide { margin-bottom: 18px; border-radius: 14px; }
 .g-survey .ant-form-item { margin-bottom: 20px; }
