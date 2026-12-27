@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { App, Alert, Button, Checkbox, Collapse, Empty, Form, Input, List, Rate, Select, Spin, Switch, Tabs, Tag, Typography } from 'antd'
+import dayjs from 'dayjs'
+import { App, Alert, Button, Checkbox, Collapse, Empty, Form, Input, List, Rate, Select, Space, Spin, Switch, Tabs, Tag, Typography } from 'antd'
 import { accountApi } from '@/api/auth'
 import { crmApi, type CustomerPortalFeedback, type CustomerPortalInteraction, type FeedbackReply } from '@/api/crm'
 import { crmProgramsApi } from '@/api/crmPrograms'
@@ -17,6 +18,11 @@ const VOUCHER: Record<string, { t: string; c: string }> = {
   ISSUED: { t: 'Có thể dùng', c: 'green' }, USED: { t: 'Đã dùng', c: 'default' }, EXPIRED: { t: 'Hết hạn', c: 'default' }, REVOKED: { t: 'Đã thu hồi', c: 'red' },
 }
 const INTERACTION_CHANNEL: Record<string, string> = { CALL: 'Cuộc gọi', CHAT: 'Trò chuyện', EMAIL: 'Email', IN_STORE: 'Tại quán', NOTE: 'Ghi chú' }
+const DATA_RIGHTS_SCOPE: Record<string, string> = {
+  PROFILE: 'Thông tin hồ sơ CRM', INTERACTIONS: 'Lịch sử chăm sóc', FEEDBACK: 'Góp ý và phản hồi',
+  SURVEYS: 'Khảo sát', CONSENT_HISTORY: 'Lịch sử nhận tin', REFERRALS: 'Giới thiệu bạn bè',
+}
+const DATA_RIGHTS_FIELD: Record<string, string> = { DATE_OF_BIRTH: 'ngày sinh', GENDER: 'giới tính', DESCRIPTION: 'mô tả hồ sơ' }
 const SURVEY_OPTIONS = [
   { value: 'QUALITY', label: 'Chất lượng đồ uống' }, { value: 'SERVICE', label: 'Thái độ phục vụ' },
   { value: 'WAIT_TIME', label: 'Thời gian chờ' }, { value: 'DELIVERY', label: 'Giao hàng' },
@@ -41,7 +47,10 @@ export function AccountPage() {
   const [pwd, setPwd] = useState(false)
   const [surveyForm] = Form.useForm()
   const [referralClaimForm] = Form.useForm()
+  const [dataRightsForm] = Form.useForm()
   const surveyChoices = Form.useWatch('surveyChoices', surveyForm) as string[] | undefined
+  const dataRightsType = Form.useWatch('requestType', dataRightsForm) as string | undefined
+  const dataRightsField = Form.useWatch('requestField', dataRightsForm) as string | undefined
   const enabled = isAuthenticated && can(P.ACCOUNT)
   const profile = useQuery({ queryKey: ['account'], queryFn: accountApi.profile, enabled })
   const orders = useQuery({ queryKey: ['account-orders'], queryFn: accountApi.orders, enabled })
@@ -52,6 +61,7 @@ export function AccountPage() {
   const referralInfo = useQuery({ queryKey: ['customer-referral-info'], queryFn: crmApi.customerReferralInfo, enabled, retry: false })
   const myReferrals = useQuery({ queryKey: ['customer-my-referrals'], queryFn: crmApi.myReferrals, enabled, retry: false })
   const notificationPreferences = useQuery({ queryKey: ['customer-notification-preferences'], queryFn: crmProgramsApi.myPreferences, enabled, retry: false })
+  const dataRightsRequests = useQuery({ queryKey: ['customer-data-rights-requests'], queryFn: crmApi.myDataRightsRequests, enabled, retry: false })
   const sendSurvey = useMutation({
     mutationFn: (values: any) => crmApi.submitFeedbackSurvey({
       ...values,
@@ -73,6 +83,11 @@ export function AccountPage() {
   const saveNotificationPreference = useMutation({
     mutationFn: ({ channel, consent }: { channel: string; consent: boolean }) => crmProgramsApi.savePreference({ channel, consent }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['customer-notification-preferences'] }); message.success('Đã lưu lựa chọn nhận thông báo') },
+    onError: (e) => message.error(errorMessage(e)),
+  })
+  const submitDataRights = useMutation({
+    mutationFn: crmApi.submitDataRightsRequest,
+    onSuccess: () => { dataRightsForm.resetFields(); message.success('Đã gửi yêu cầu. Cửa hàng sẽ xem và phản hồi tại mục này.'); qc.invalidateQueries({ queryKey: ['customer-data-rights-requests'] }) },
     onError: (e) => message.error(errorMessage(e)),
   })
 
@@ -238,6 +253,79 @@ export function AccountPage() {
             ),
           },
           {
+            key: 'data-rights', label: 'Quyền dữ liệu cá nhân', children: (
+              <>
+                <Alert type="info" showIcon style={{ marginBottom: 16 }} message="Gửi yêu cầu để cửa hàng xem và xử lý"
+                  description="Yêu cầu này áp dụng cho hồ sơ CRM. Họ tên và email sửa được ở tab Thông tin; số điện thoại đăng nhập và mật khẩu thuộc phần tài khoản. Thông tin hồ sơ, đơn hàng, điểm, voucher, khảo sát và các nội dung chăm sóc đang có trong tài khoản có thể xem trực tiếp tại các mục tương ứng." />
+                <Form className="g-data-rights-form" form={dataRightsForm} layout="vertical" onFinish={(values) => submitDataRights.mutate(values)}>
+                  <Form.Item name="requestType" label="Bạn muốn yêu cầu gì?" rules={[{ required: true, message: 'Chọn loại yêu cầu' }]}>
+                    <Select placeholder="Chọn loại yêu cầu" onChange={() => dataRightsForm.setFieldsValue({ scopeCodes: [], requestField: undefined, requestedValue: undefined, deleteConfirmed: false })} options={[
+                      { value: 'CORRECT', label: 'Yêu cầu sửa dữ liệu' },
+                      { value: 'DELETE', label: 'Yêu cầu xóa dữ liệu' },
+                    ]} />
+                  </Form.Item>
+                  {dataRightsType === 'CORRECT' && <>
+                    <Form.Item name="requestField" label="Chọn thông tin cần sửa" rules={[{ required: true, message: 'Chọn trường cần sửa' }]}>
+                      <Select placeholder="Chọn trường" onChange={() => dataRightsForm.setFieldsValue({ requestedValue: undefined })} options={[
+                        { value: 'DATE_OF_BIRTH', label: 'Ngày sinh' }, { value: 'GENDER', label: 'Giới tính' },
+                        { value: 'DESCRIPTION', label: 'Mô tả hồ sơ' },
+                      ]} />
+                    </Form.Item>
+                    {dataRightsField === 'GENDER' ? <Form.Item name="requestedValue" label="Giá trị mới" rules={[{ required: true, message: 'Chọn giới tính' }]}>
+                      <Select placeholder="Chọn giới tính" options={[{ value: 'MALE', label: 'Nam' }, { value: 'FEMALE', label: 'Nữ' }, { value: 'OTHER', label: 'Khác' }]} />
+                    </Form.Item> : dataRightsField === 'DATE_OF_BIRTH' ? <Form.Item name="requestedValue" label="Ngày sinh mới" rules={[{ required: true, message: 'Chọn ngày sinh' }]}>
+                      <Input type="date" max={dayjs().format('YYYY-MM-DD')} />
+                    </Form.Item> : dataRightsField === 'DESCRIPTION' ? <Form.Item name="requestedValue" label="Mô tả mới" rules={[{ required: true, whitespace: true, message: 'Nhập mô tả mới' }]}>
+                      <Input.TextArea rows={2} maxLength={10000} showCount />
+                    </Form.Item> : null}
+                    <Alert type="info" showIcon message="Cửa hàng sẽ kiểm tra rồi cập nhật hồ sơ CRM" description="Giá trị hiện tại được hệ thống lưu tại lúc bạn gửi yêu cầu để nhân viên đối chiếu." style={{ marginBottom: 16 }} />
+                  </>}
+                  {dataRightsType === 'DELETE' && <>
+                    <Alert type="warning" showIcon style={{ marginBottom: 12 }} message="Yêu cầu này ẩn danh toàn bộ thông tin nhận diện trong hồ sơ CRM"
+                      description="Địa chỉ CRM cũng bị ẩn danh và điểm tích lũy được đưa về 0. Mã hồ sơ và liên kết đơn hàng được giữ lại. Tài khoản đăng nhập còn hoạt động phải được xử lý qua luồng tài khoản trước; CRM không tự đóng tài khoản." />
+                    <Form.Item name="deleteConfirmed" valuePropName="checked" rules={[{ validator: (_, value) => value ? Promise.resolve() : Promise.reject(new Error('Xác nhận trước khi gửi yêu cầu')) }]}>
+                      <Checkbox>Tôi hiểu việc ẩn danh thông tin CRM không thể khôi phục</Checkbox>
+                    </Form.Item>
+                  </>}
+                  {dataRightsType && <Form.Item name="details" label="Ghi chú (không bắt buộc)">
+                    <Input.TextArea rows={2} maxLength={2000} showCount placeholder="Bạn có thể ghi thêm nội dung cần cửa hàng lưu ý" />
+                  </Form.Item>}
+                  <Button type="primary" htmlType="submit" loading={submitDataRights.isPending}>Gửi yêu cầu</Button>
+                </Form>
+                <Typography.Title level={5} style={{ marginTop: 24 }}>Yêu cầu đã gửi</Typography.Title>
+                {dataRightsRequests.isError ? <Alert type="error" showIcon message="Chưa tải được yêu cầu" description={errorMessage(dataRightsRequests.error)} /> : <List
+                  className="g-data-rights-list"
+                  loading={dataRightsRequests.isLoading}
+                  locale={{ emptyText: 'Bạn chưa gửi yêu cầu nào' }}
+                  dataSource={dataRightsRequests.data ?? []}
+                  renderItem={(item: any) => <List.Item className="g-data-rights-item">
+                    <div className="g-data-rights-request">
+                      <div className="g-data-rights-request-head">
+                        <Typography.Text strong>
+                          {{ ACCESS: 'Xem dữ liệu', CORRECT: 'Sửa dữ liệu', DELETE: 'Ẩn danh hồ sơ CRM' }[item.requestType as 'ACCESS' | 'CORRECT' | 'DELETE'] ?? item.requestType}
+                        </Typography.Text>
+                        <Tag color={item.status === 'COMPLETED' ? 'green' : ['REJECTED', 'PARTIALLY_REJECTED'].includes(item.status) ? 'red' : item.status === 'IN_REVIEW' ? 'blue' : item.status === 'NEED_INFO' ? 'gold' : item.status === 'WAITING_ACCOUNT_CLOSURE' ? 'purple' : 'orange'}>
+                          {({ SUBMITTED: 'Đã tiếp nhận', IN_REVIEW: 'Đang xử lý', NEED_INFO: 'Cần bạn bổ sung', WAITING_ACCOUNT_CLOSURE: 'Chờ xử lý tài khoản', COMPLETED: 'Đã hoàn tất', PARTIALLY_REJECTED: 'Chấp nhận một phần', REJECTED: 'Không thể xử lý' } as any)[item.status] ?? item.status}
+                        </Tag>
+                      </div>
+                      <Typography.Text type="secondary" className="g-data-rights-time">Gửi lúc {dateTime(item.requestedAt)}</Typography.Text>
+                      {item.requestType === 'ACCESS' && item.scopeCodes && <Typography.Paragraph className="g-data-rights-details">Phạm vi: {item.scopeCodes.split(',').map((x: string) => DATA_RIGHTS_SCOPE[x] ?? x).join(', ')}</Typography.Paragraph>}
+                      {item.requestType === 'CORRECT' && item.requestField && <Typography.Paragraph className="g-data-rights-details">Sửa {DATA_RIGHTS_FIELD[item.requestField] ?? item.requestField}: {item.currentValue ?? 'chưa có giá trị'} → {item.requestedValue}</Typography.Paragraph>}
+                      {item.requestType === 'DELETE' && <Typography.Paragraph className="g-data-rights-details">Yêu cầu ẩn danh toàn bộ thông tin nhận diện hồ sơ CRM.</Typography.Paragraph>}
+                      {item.details && <Typography.Paragraph className="g-data-rights-details">Ghi chú: {item.details}</Typography.Paragraph>}
+                      {item.status === 'NEED_INFO' && <Alert className="g-data-rights-response" type="warning" showIcon message="Cửa hàng cần bạn bổ sung" description={item.latestStaffMessage || 'Mở phần trao đổi bên dưới để xem câu hỏi mới nhất.'} />}
+                      {['COMPLETED', 'REJECTED', 'PARTIALLY_REJECTED'].includes(item.status) && item.resolutionNote && <Alert className="g-data-rights-response" type={item.status === 'COMPLETED' ? 'success' : 'warning'} showIcon message="Kết luận" description={item.resolutionNote} />}
+                      {!['NEED_INFO', 'COMPLETED', 'REJECTED', 'PARTIALLY_REJECTED'].includes(item.status) && <Typography.Text type="secondary">{item.status === 'WAITING_ACCOUNT_CLOSURE' ? 'Cửa hàng đang chờ xử lý tài khoản trước khi tiếp tục.' : 'Cửa hàng đang xem xét yêu cầu.'}</Typography.Text>}
+                      {item.status === 'NEED_INFO' ? <CustomerDataRightsConversation requestId={item.id} canReply autoMarkRead /> : <Collapse className="g-data-rights-conversation" size="small" onChange={(key) => {
+                        if (key && (Array.isArray(key) ? key.length > 0 : Boolean(key))) crmApi.markMyDataRightsMessagesRead(item.id).then(() => qc.invalidateQueries({ queryKey: ['customer-data-rights-requests'] })).catch(() => {})
+                      }} items={[{ key: 'messages', label: <>{item.customerUnreadCount > 0 && <Tag color="blue">{item.customerUnreadCount} tin mới</Tag>}Trao đổi với cửa hàng</>, children: <CustomerDataRightsConversation requestId={item.id} canReply={!['COMPLETED', 'REJECTED', 'PARTIALLY_REJECTED'].includes(item.status)} /> }]} />}
+                    </div>
+                  </List.Item>}
+                />}
+              </>
+            ),
+          },
+          {
             key: 'profile', label: 'Thông tin', children: p && (
               <Form layout="vertical" initialValues={p} onFinish={(v) => save.mutate(v)}>
                 <Form.Item label="Số điện thoại"><Input value={p.phone} disabled /></Form.Item>
@@ -331,4 +419,43 @@ function CustomerReply({ feedbackId, reply, onRead }: { feedbackId: number; repl
       {markRead.isError && <Typography.Text type="danger">Không cập nhật được trạng thái đã đọc. Thử mở lại câu trả lời.</Typography.Text>}
     </List.Item>
   )
+}
+
+function CustomerDataRightsConversation({ requestId, canReply, autoMarkRead = false }: { requestId: number; canReply: boolean; autoMarkRead?: boolean }) {
+  const { message } = App.useApp()
+  const qc = useQueryClient()
+  const autoReadDone = useRef(false)
+  const [form] = Form.useForm<{ message: string }>()
+  const thread = useQuery({
+    queryKey: ['customer-data-rights-messages', requestId],
+    queryFn: () => crmApi.myDataRightsMessages(requestId),
+  })
+  useEffect(() => {
+    if (autoMarkRead && !autoReadDone.current && thread.data?.some((item: any) => item.senderType === 'STAFF' && !item.readAt)) {
+      autoReadDone.current = true
+      crmApi.markMyDataRightsMessagesRead(requestId).then(() => qc.invalidateQueries({ queryKey: ['customer-data-rights-requests'] })).catch(() => { autoReadDone.current = false })
+    }
+  }, [autoMarkRead, requestId, thread.data, qc])
+  const reply = useMutation({
+    mutationFn: (values: { message: string }) => crmApi.replyToMyDataRightsRequest(requestId, values.message),
+    onSuccess: () => {
+      form.resetFields()
+      qc.invalidateQueries({ queryKey: ['customer-data-rights-messages', requestId] })
+      qc.invalidateQueries({ queryKey: ['customer-data-rights-requests'] })
+      message.success('Đã gửi bổ sung cho cửa hàng')
+    },
+    onError: (error) => message.error(errorMessage(error)),
+  })
+  return <Space direction="vertical" style={{ width: '100%' }}>
+    {thread.isError ? <Alert type="error" showIcon message="Chưa tải được trao đổi" description={errorMessage(thread.error)} /> : <List
+      size="small" loading={thread.isLoading} locale={{ emptyText: 'Chưa có trao đổi' }} dataSource={thread.data ?? []}
+      renderItem={(item: any) => <List.Item><List.Item.Meta title={`${item.senderType === 'STAFF' ? 'Cửa hàng' : 'Bạn'} · ${dateTime(item.sentAt)}${item.senderType === 'STAFF' && item.readAt ? ' · Đã đọc' : ''}`} description={item.message} /></List.Item>}
+    />}
+    {canReply && <Form form={form} layout="vertical" onFinish={(values) => reply.mutate(values)}>
+      <Form.Item name="message" label="Bổ sung thông tin hoặc trả lời" rules={[{ required: true, whitespace: true, message: 'Nhập nội dung cần gửi' }]}>
+        <Input.TextArea rows={2} maxLength={2000} showCount />
+      </Form.Item>
+      <Button size="small" type="primary" htmlType="submit" loading={reply.isPending}>Gửi trao đổi</Button>
+    </Form>}
+  </Space>
 }

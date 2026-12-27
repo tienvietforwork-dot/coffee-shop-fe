@@ -162,6 +162,23 @@ img { max-width: 100%; }
 .g-panel { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; margin-bottom: 16px; }
 .g-panel h3 { font-size: 16px; margin: 0 0 14px; color: var(--espresso); }
 .g-panel h3:not(:first-child) { margin-top: 26px; }
+.g-data-rights-list { width: 100%; }
+.g-data-rights-list .ant-list-items { display: flex; flex-direction: column; width: 100%; }
+.g-data-rights-list .g-data-rights-item { display: block; width: 100%; padding: 16px 0; }
+.g-data-rights-request { width: 100%; min-width: 0; }
+.g-data-rights-request-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; width: 100%; }
+.g-data-rights-request-head > .ant-typography { min-width: 0; overflow-wrap: anywhere; color: var(--espresso); }
+.g-data-rights-request-head > .ant-tag { flex: 0 0 auto; margin-inline-end: 0; }
+.g-data-rights-time { display: block; margin-top: 4px; font-size: 12px; }
+.g-data-rights-details { margin: 10px 0 12px !important; white-space: pre-wrap; overflow-wrap: anywhere; }
+.g-data-rights-response { margin: 10px 0 12px; }
+.g-data-rights-form .ant-select-selection-placeholder,
+.g-data-rights-form textarea::placeholder { color: #735d4f !important; opacity: 1; }
+.g-data-rights-response.ant-alert { border: 0; border-left: 3px solid var(--caramel); border-radius: 6px; background: #fbf7f1; }
+.g-data-rights-conversation { width: 100%; margin-top: 12px; }
+.g-data-rights-conversation .ant-collapse-header { align-items: center !important; }
+.g-data-rights-conversation .ant-collapse-content-box { padding: 12px !important; }
+
 /* nối Zalo: máy tính hiện QR để quét, điện thoại hiện nút mở Zalo */
 .g-zalo { display: flex; align-items: center; gap: 22px; }
 .g-zalo-qr { flex: none; line-height: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #fff; }
@@ -499,7 +516,7 @@ img { max-width: 100%; }
 .g-offer-check { align-self: center; margin-right: 12px; color: #2f7a3e; font-size: 18px; }
 .g-offer-radio { flex: none; align-self: center; width: 18px; height: 18px; margin-right: 12px; border-radius: 50%; border: 2px solid var(--line); transition: border-color 0.15s, background 0.15s; }
 .g-offer-radio.is-on { border-color: var(--caramel); background: radial-gradient(var(--caramel) 45%, #fff 50%); }
-.g-voucher-foot { display: flex; gap: 10px; } 
+.g-voucher-foot { display: flex; gap: 10px; }
 .g-voucher-foot .g-cta { flex: 1; }
 .g-cart-totals { margin: 6px 0 12px; transition: opacity 0.15s; }
 .g-cart-totals.is-busy { opacity: 0.75; }
@@ -687,7 +704,7 @@ img { max-width: 100%; }
 /* ---- admin: lịch sử chat của chatbot ---- */
 .a-chat-log { display: flex; flex-direction: column; gap: 12px; }
 .a-chat-row { display: flex; flex-direction: column; max-width: 90%; }
-.a-chat-row.is-user { align-self: flex-end; align-items: flex-end; } 
+.a-chat-row.is-user { align-self: flex-end; align-items: flex-end; }
 .a-chat-row.is-bot { align-self: flex-start; }
 .a-chat-bubble { padding: 8px 12px; border-radius: 14px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; }
 .a-chat-row.is-user .a-chat-bubble { background: #6f4e37; color: #fff; }

@@ -361,6 +361,19 @@ export const crmApi = {
       `/customer-portal/feedbacks/${feedbackId}/responses/${responseId}/read`,
     ).then((r) => r.data),
   markInteractionRead: (interactionId: number) => crmClient.post<{ interactionId: number; readAt: string }>(`/customer-portal/interactions/${interactionId}/read`).then((r) => r.data),
+  myDataRightsRequests: () => crmClient.get<any[]>('/customer-portal/data-rights-requests').then((r) => r.data),
+  submitDataRightsRequest: (body: { requestType: 'CORRECT' | 'DELETE'; details?: string; requestField?: string; requestedValue?: string; deleteConfirmed?: boolean }) =>
+    crmClient.post('/customer-portal/data-rights-requests', body).then((r) => r.data),
+  myDataRightsMessages: (id: number) => crmClient.get<any[]>(`/customer-portal/data-rights-requests/${id}/messages`).then((r) => r.data),
+  markMyDataRightsMessagesRead: (id: number) => crmClient.post(`/customer-portal/data-rights-requests/${id}/messages/read`).then((r) => r.data),
+  replyToMyDataRightsRequest: (id: number, message: string) => crmClient.post(`/customer-portal/data-rights-requests/${id}/messages`, { message }).then((r) => r.data),
+  dataRightsRequests: (status?: string) => crmClient.get<any[]>('/privacy/data-rights-requests', { params: { status } }).then((r) => r.data),
+  dataRightsMessages: (id: number) => crmClient.get<any[]>(`/privacy/data-rights-requests/${id}/messages`).then((r) => r.data),
+  markDataRightsMessagesRead: (id: number) => crmClient.post(`/privacy/data-rights-requests/${id}/messages/read`).then((r) => r.data),
+  replyToDataRightsRequest: (id: number, message: string, needsCustomerReply: boolean) => crmClient.post(`/privacy/data-rights-requests/${id}/messages`, { message, needsCustomerReply }).then((r) => r.data),
+  anonymizeDataRightsRequest: (id: number) => crmClient.post(`/privacy/data-rights-requests/${id}/anonymize`).then((r) => r.data),
+  reviewDataRightsRequest: (id: number, body: { status: 'IN_REVIEW' | 'NEED_INFO' | 'WAITING_ACCOUNT_CLOSURE' | 'COMPLETED' | 'PARTIALLY_REJECTED' | 'REJECTED'; resolutionNote?: string }) =>
+    crmClient.put(`/privacy/data-rights-requests/${id}`, body).then((r) => r.data),
 
   groups: async (): Promise<CustomerGroup[]> => {
     const r = await crmClient.get<any[]>('/customer-groups')

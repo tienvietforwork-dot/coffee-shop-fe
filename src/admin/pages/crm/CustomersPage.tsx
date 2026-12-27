@@ -123,6 +123,11 @@ export function CustomersPage() {
     return (!groupFilter || customer.groups.includes(groupFilter)) && orderMatches && activityMatches
   })
   const [openId, setOpenId] = useState<number | null>(null)
+  useEffect(() => {
+    const value = new URLSearchParams(window.location.search).get('customerId')
+    const customerId = Number(value)
+    if (value && Number.isSafeInteger(customerId) && customerId > 0) setOpenId(customerId)
+  }, [])
   const [edit, setEdit] = useState<Partial<CustomerSummary> | null>(null)
   const [customerForm] = Form.useForm()
   const draftName = Form.useWatch('fullName', customerForm)

@@ -34,8 +34,8 @@ export function CustomerRetentionPage() {
 
   const columns = [
     { title: 'Thời điểm', dataIndex: 'executedAt', render: (v: string) => v ? dayjs(v).format('DD/MM/YYYY HH:mm') : '—' },
-    { title: 'Cách chạy', dataIndex: 'triggerType', render: (v: string) => v === 'AUTO' ? 'Tự động' : 'Quản lý chạy' },
-    { title: 'Thời hạn', dataIndex: 'retentionDays', render: (v: number) => `${v} ngày` },
+    { title: 'Cách chạy', dataIndex: 'triggerType', render: (v: string) => v === 'AUTO' ? 'Tự động theo thời hạn' : v === 'RIGHTS' ? 'Theo yêu cầu xóa dữ liệu' : 'Quản lý chạy thủ công' },
+    { title: 'Thời hạn', dataIndex: 'retentionDays', render: (v: number, row: any) => row.triggerType === 'RIGHTS' ? 'Ẩn danh ngay' : `${v} ngày` },
     { title: 'Hồ sơ đã ẩn danh', dataIndex: 'anonymizedCustomers' },
     { title: 'Địa chỉ đã xử lý', dataIndex: 'anonymizedAddresses' },
     { title: 'Tài khoản đã vô hiệu hóa', dataIndex: 'anonymizedAccounts' },
