@@ -83,10 +83,6 @@ export function ProductSuggestions({
         </span>
         <span className="upsell-action-link">Chọn món <b aria-hidden="true">+</b></span>
         </button>
-        {tracking.map(item => <span key={`${item.ruleId}-${item.impressionId}`} className="upsell-suggestion-feedback">
-          <button type="button" aria-label="Gợi ý hữu ích" onClick={() => recommendationApi.event(item.ruleId,item.coffeeId,item.impressionId,'SATISFIED',item.variant??'A').catch(()=>{})}>👍</button>
-          <button type="button" aria-label="Gợi ý chưa phù hợp" onClick={() => recommendationApi.event(item.ruleId,item.coffeeId,item.impressionId,'NOT_SATISFIED',item.variant??'A').catch(()=>{})}>👎</button>
-        </span>)}
       </article>)}
     </div>
   </section>

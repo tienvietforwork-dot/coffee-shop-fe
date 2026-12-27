@@ -42,6 +42,7 @@ export interface Bundle {
   id: number; name: string; description?: string | null; imageId?: number | null; imageUrl?: string | null; bundlePrice: number
   salesLimit?: number | null; perCustomerLimit?: number | null; soldQuantity?: number; remainingQuantity?: number | null; salesLimitReached?: boolean
   standalonePrice: number; savingAmount: number; startsAt?: string | null; endsAt?: string | null
+  freeStartsAt?: string | null; freeEndsAt?: string | null; freeNow?: boolean
   status: BundleStatus; statusReason?: string | null; scheduleConfigured?: boolean; schedulePublished?: boolean; availableNow: boolean; items: BundleItem[]
 }
 export interface BundleAnalytics {
@@ -60,6 +61,7 @@ export interface BundleItemPayload { coffeeId: number; quantity: number; optiona
 export interface BundlePayload {
   name: string; description?: string; imageId?: number | null; imageUrl?: string | null; bundlePrice: number; salesLimit?: number | null; perCustomerLimit?: number | null; startsAt?: string | null
   endsAt?: string | null; status?: BundleStatus; items?: BundleItemPayload[]
+  freeStartsAt?: string | null; freeEndsAt?: string | null
 }
 const data = <T,>(p: Promise<{ data: T }>) => p.then((r) => r.data)
 export const merchandisingApi = {

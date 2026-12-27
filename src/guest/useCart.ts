@@ -24,6 +24,7 @@ export function useCart() {
   const query = useQuery({
     queryKey: ['cart', cartCode],
     enabled: !!cartCode,
+    refetchInterval: 60_000,
     queryFn: async () => {
       try {
         const cart = await publicApi.cart(cartCode!)

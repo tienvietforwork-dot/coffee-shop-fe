@@ -13,7 +13,7 @@ export function BundleCard({ bundle: b, onOpen }: { bundle: Bundle; onOpen: () =
   const discount = b.standalonePrice > 0 ? Math.round(Math.max(0, b.savingAmount) / b.standalonePrice * 100) : 0
   return (
     <article className="g-card merch-bundle" tabIndex={0} role="button" onKeyDown={(e) => { if (e.key === 'Enter') onOpen() }} onClick={onOpen}>
-      <div className="g-card-img"><img src={cover(b)} alt={b.name} loading="lazy" /><span className="merch-bundle-label">COMBO</span></div>
+      <div className="g-card-img"><img src={cover(b)} alt={b.name} loading="lazy" /><span className="merch-bundle-label">{b.freeNow ? 'GIẢM 100%' : 'COMBO'}</span></div>
       <div className="g-card-body">
         <h3>{b.name}</h3>
         <p>{b.description || b.items.map((i) => `${i.quantity}× ${i.coffee.name}`).join(' · ')}</p>
@@ -58,7 +58,7 @@ export function BundleModal({ bundle, onClose }: { bundle: Bundle | null; onClos
           </div>
           <div className="merch-price-summary">
             <div><span>Giá mua lẻ</span><del>{money(bundle.standalonePrice)}</del></div>
-            <div><span>Giá combo</span><strong>{money(bundle.bundlePrice)}</strong></div>
+            <div><span>Giá combo</span><strong>{bundle.freeNow ? 'Miễn phí · 0đ' : money(bundle.bundlePrice)}</strong></div>
             {bundle.savingAmount > 0 && <p className="merch-saving">Tiết kiệm {money(bundle.savingAmount)} ({bundle.standalonePrice > 0 ? Math.round(bundle.savingAmount / bundle.standalonePrice * 100) : 0}%) mỗi combo</p>}
             {bundle.perCustomerLimit != null && <p className="merch-saving">Giới hạn {bundle.perCustomerLimit} combo cho mỗi khách hàng. Số lượng còn được kiểm tra lại khi đặt hàng.</p>}
             <small>Với {quantity} combo: mua lẻ {money(bundle.standalonePrice * quantity)} · giá combo {money(bundle.bundlePrice * quantity)} · tiết kiệm {money(Math.max(0, bundle.savingAmount * quantity))}</small>

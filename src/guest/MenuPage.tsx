@@ -56,7 +56,7 @@ function sortBy<T>(list: T[], sort: SortKey, price: (x: T) => number, name: (x: 
  */
 export function MenuPage() {
   const { data: menu, isLoading } = useQuery({ queryKey: ['menu'], queryFn: publicApi.menu })
-  const bundleQuery = useQuery({ queryKey: ['merch-public-bundles'], queryFn: merchandisingApi.publicBundles, retry: 1 })
+  const bundleQuery = useQuery({ queryKey: ['merch-public-bundles'], queryFn: merchandisingApi.publicBundles, retry: 1, refetchInterval: 60_000 })
 
   const [search, setSearch] = useState('')
   const [active, setActive] = useState<CategoryKey>(null)

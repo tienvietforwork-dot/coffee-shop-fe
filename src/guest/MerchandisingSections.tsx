@@ -23,7 +23,7 @@ export function MerchandisingSections() {
   const placements = useQuery({ queryKey: ['merch-public-placements'], queryFn: merchandisingApi.publicPlacements, retry: 1 })
   const scheduled = useQuery({queryKey:['merch-public-schedules'],queryFn:merchandisingScheduleApi.publicNow,refetchInterval:60_000})
   const personalized = useQuery({queryKey:['personalized-menu'],queryFn:publicApi.recommended,retry:1})
-  const bundles = useQuery({ queryKey: ['merch-public-bundles'], queryFn: merchandisingApi.publicBundles, retry: 1 })
+  const bundles = useQuery({ queryKey: ['merch-public-bundles'], queryFn: merchandisingApi.publicBundles, retry: 1, refetchInterval: 60_000 })
   const coffees = useMemo(() => new Map((menu.data?.categories ?? []).flatMap(c => c.coffees).map(c => [c.id, c])), [menu.data])
   useEffect(() => {
     for (const placement of placements.data ?? []) {
