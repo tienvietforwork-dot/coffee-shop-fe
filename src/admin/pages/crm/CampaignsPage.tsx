@@ -20,6 +20,8 @@ export function CampaignsPage() {
   const [suppressionForm] = Form.useForm()
   const [templateForm] = Form.useForm()
   const [previewForm] = Form.useForm()
+  const campaignType = Form.useWatch('campaignType', form) as string | undefined
+  const campaignChannel = Form.useWatch('channel', form) as string | undefined
   const [createOpen, setCreateOpen] = useState(false)
   const [suppressionOpen, setSuppressionOpen] = useState(false)
   const [templateOpen, setTemplateOpen] = useState(false)
@@ -31,6 +33,7 @@ export function CampaignsPage() {
   const [selected, setSelected] = useState<Campaign | null>(null)
   const [eventTarget, setEventTarget] = useState<{ id: number; type: 'OPEN' | 'CLICK' | 'CONVERSION' } | null>(null)
   const campaigns = useQuery({ queryKey: ['crm-campaigns'], queryFn: crmProgramsApi.campaigns })
+  const deliveryMode = useQuery({ queryKey: ['crm-campaign-delivery-mode'], queryFn: crmProgramsApi.deliveryMode })
   const groups = useQuery({ queryKey: ['crm-groups'], queryFn: crmApi.groups })
   const consent = useQuery({ queryKey: ['crm-consent-history'], queryFn: () => crmProgramsApi.consentHistory() })
   const report = useQuery({ queryKey: ['crm-campaign-report', selected?.id], queryFn: () => crmProgramsApi.campaignReport(selected!.id), enabled: !!selected })
@@ -72,10 +75,12 @@ export function CampaignsPage() {
       name: row.name, campaignType: row.campaign_type, groupId: row.group_id ?? undefined,
       channel: row.channel, subject: row.subject, content: row.content, abTest: row.ab_test,
       offerText: row.offer_text,
+      zaloTemplateId: row.zalo_template_id, zaloParamOrder: row.zalo_param_order,
+      journeySteps: row.journey_steps ?? [],
       variantAContent: row.variant_a_content, variantBContent: row.variant_b_content,
       budget: Number(row.budget ?? 0), scheduledAt: row.scheduled_at ? dayjs(row.scheduled_at) : undefined,
     })
-    else form.setFieldsValue({ campaignType: 'CAMPAIGN', channel: 'EMAIL', abTest: false, budget: 0 })
+    else form.setFieldsValue({ campaignType: 'CAMPAIGN', channel: 'EMAIL', abTest: false, budget: 0, journeySteps: [] })
     setCreateOpen(true)
   }
 
@@ -136,7 +141,7 @@ export function CampaignsPage() {
           <Form.Item name="maxSends" label="Số tin tối đa" rules={[{required:true}]}><InputNumber min={1} max={50} /></Form.Item>
           <Form.Item name="windowDays" label="Trong số ngày gần nhất" rules={[{required:true}]}><InputNumber min={1} max={365} /></Form.Item>
           <Button type="primary" htmlType="submit" loading={saveSettings.isPending}>Lưu giới hạn</Button>
-        </Form><Typography.Text type="secondary">Giới hạn áp dụng cho các chiến dịch CRM theo từng kênh. Tin đang chờ cũng được tính để tránh xếp quá nhiều chiến dịch cùng lúc.</Typography.Text></Card>
+        </Form><Typography.Text type="secondary">Giới hạn gộp tất cả kênh tiếp thị CRM (email, SMS, Zalo và thông báo trong tài khoản) cho mỗi khách trong khoảng thời gian chọn. Tin đang chờ cũng được tính; tin xác nhận đơn hàng ngoài chiến dịch không bị tính.</Typography.Text></Card>
         <Card title="Danh sách không gửi" extra={<Button type="primary" onClick={()=>{setCustomerSearch('');suppressionForm.resetFields();setSuppressionOpen(true)}}>Thêm khách vào danh sách</Button>}>
           <Typography.Paragraph type="secondary">Danh sách này chỉ hiển thị mã quy tắc, kênh và trạng thái; thông tin liên hệ khách hàng được ẩn.</Typography.Paragraph>
           <Table rowKey="id" loading={suppressions.isLoading} dataSource={suppressions.data??[]} columns={suppressionColumns} scroll={{x:850}} />
@@ -148,15 +153,30 @@ export function CampaignsPage() {
 
     <Modal title={editing ? 'Sửa chương trình' : 'Tạo chương trình'} open={createOpen} onCancel={() => { setCreateOpen(false); setEditing(null) }} onOk={() => form.submit()} confirmLoading={save.isPending} width={760} destroyOnClose>
       <Form form={form} layout="vertical" onFinish={(v) => save.mutate(v)}>
-        <Row gutter={12}><Col span={15}><Form.Item name="name" label="Tên chương trình" rules={[{ required: true, whitespace: true }]}><Input maxLength={160} /></Form.Item></Col><Col span={9}><Form.Item name="campaignType" label="Loại" rules={[{ required: true }]}><Select options={[{ value: 'CAMPAIGN', label: 'Chiến dịch chăm sóc' }, { value: 'JOURNEY', label: 'Hành trình chăm sóc' }]} /></Form.Item></Col></Row>
+        <Row gutter={12}><Col span={15}><Form.Item name="name" label="Tên chương trình" rules={[{ required: true, whitespace: true }]}><Input maxLength={160} /></Form.Item></Col><Col span={9}><Form.Item name="campaignType" label="Loại" rules={[{ required: true }]}><Select onChange={(value) => { if (value !== 'JOURNEY') form.setFieldValue('journeySteps', []) }} options={[{ value: 'CAMPAIGN', label: 'Chiến dịch chăm sóc' }, { value: 'JOURNEY', label: 'Hành trình chăm sóc' }]} /></Form.Item></Col></Row>
         <Row gutter={12}><Col span={12}><Form.Item name="groupId" label="Nhóm khách hàng (để trống = mọi khách đủ điều kiện)"><Select allowClear showSearch optionFilterProp="label" options={(groups.data ?? []).map((g: any) => ({ value: g.id, label: `${g.name} · #${g.id}` }))} /></Form.Item></Col><Col span={6}><Form.Item name="channel" label="Kênh gửi" rules={[{ required: true }]}><Select options={CHANNELS} /></Form.Item></Col><Col span={6}><Form.Item name="budget" label="Ngân sách (đồng)"><InputNumber min={0} precision={0} style={{ width: '100%' }} /></Form.Item></Col></Row>
         <Form.Item label="Dùng nội dung từ mẫu tin"><Select allowClear placeholder="Chọn mẫu để điền tiêu đề và nội dung" options={(templates.data??[]).filter((t)=>t.active).map((t)=>({value:t.id,label:`${t.name} · ${channelLabel(t.channel)}`}))} onChange={(id)=>{const t=(templates.data??[]).find((x)=>x.id===id);if(t)form.setFieldsValue({channel:t.channel,subject:t.subject??'',content:t.content})}} /></Form.Item>
         <Form.Item name="subject" label="Tiêu đề" rules={[{ required: true, whitespace: true }]}><Input maxLength={200} /></Form.Item>
         <Form.Item name="content" label="Nội dung chính" rules={[{ required: true, whitespace: true }]}><Input.TextArea rows={3} maxLength={10000} showCount /></Form.Item>
         <Form.Item name="offerText" label="Ưu đãi để thay vào mẫu tin (nếu có)"><Input maxLength={300} placeholder="Ví dụ: Giảm 10% cho đơn từ 150.000đ" /></Form.Item>
+        {campaignChannel === 'ZALO' && <>
+          <Form.Item name="zaloTemplateId" label="Mã mẫu Zalo ZNS" rules={[{ required: deliveryMode.data?.automaticChannels.includes('ZALO'), message: 'Nhập mã mẫu đã được nhà cung cấp duyệt để tự gửi Zalo' }]}><Input maxLength={80} placeholder="Mã mẫu do eSMS/Zalo cung cấp" /></Form.Item>
+          <Form.Item name="zaloParamOrder" label="Thứ tự biến trong mẫu Zalo" extra="Nhập các biến theo đúng thứ tự của mẫu đã đăng ký, ví dụ: fullName,offer"><Input maxLength={200} placeholder="fullName,offer" /></Form.Item>
+        </>}
         <Row gutter={12}><Col span={12}><Form.Item name="abTest" label="Thử nghiệm A/B" rules={[{ required: true }]}><Select options={[{ value: false, label: 'Không' }, { value: true, label: 'Có' }]} /></Form.Item></Col><Col span={12}><Form.Item name="scheduledAt" label="Thời gian chạy (để trống = chạy thủ công)"><DatePicker showTime style={{ width: '100%' }} disabledDate={(d) => d.isBefore(dayjs().startOf('day'))} /></Form.Item></Col></Row>
         <Row gutter={12}><Col span={12}><Form.Item name="variantAContent" label="Nội dung phương án A"><Input.TextArea rows={2} /></Form.Item></Col><Col span={12}><Form.Item name="variantBContent" label="Nội dung phương án B"><Input.TextArea rows={2} /></Form.Item></Col></Row>
-        <Alert type="info" showIcon message="Chỉ khách đã đồng ý nhận tin qua kênh đã chọn mới được đưa vào danh sách gửi." description="Chương trình tạo hàng đợi và ghi nhận trạng thái. Gửi Email/SMS/Zalo thật cần kết nối nhà cung cấp; các nút ghi nhận lượt gửi trên báo cáo dùng để cập nhật kết quả gửi từ nhà cung cấp hoặc kiểm thử." />
+        {campaignType === 'JOURNEY' && <Card size="small" title="Các bước tiếp theo (không bắt buộc)" style={{ marginBottom: 16 }}>
+          <Typography.Paragraph type="secondary">Bước đầu chạy ngay. Mỗi bước sau được xếp hàng sau khi bước trước đã gửi thành công và chờ đủ số giờ bạn chọn.</Typography.Paragraph>
+          <Form.List name="journeySteps">{(fields, { add, remove }) => <Space direction="vertical" style={{ width: '100%' }}>
+            {fields.map((field, index) => <Card key={field.key} size="small" title={`Bước ${index + 2}`} extra={<Button danger type="link" onClick={() => remove(field.name)}>Bỏ bước</Button>}>
+              <Form.Item name={[field.name, 'delayHours']} label="Chờ bao nhiêu giờ sau bước trước?" rules={[{ required: true, message: 'Nhập số giờ' }]}><InputNumber min={1} max={8760} style={{ width: '100%' }} /></Form.Item>
+              <Form.Item name={[field.name, 'subject']} label="Tiêu đề riêng (không bắt buộc)"><Input maxLength={200} /></Form.Item>
+              <Form.Item name={[field.name, 'content']} label="Nội dung bước này" rules={[{ required: true, whitespace: true, message: 'Nhập nội dung bước' }]}><Input.TextArea rows={3} maxLength={10000} showCount /></Form.Item>
+            </Card>)}
+            {fields.length < 5 && <Button onClick={() => add({ delayHours: 24, content: '' })}>Thêm bước chăm sóc</Button>}
+          </Space>}</Form.List>
+        </Card>}
+        <Alert type="info" showIcon message="Chỉ khách đã đồng ý nhận tin qua kênh đã chọn mới được đưa vào hàng đợi." description={`Chế độ gửi hiện tại: ${deliveryMode.data?.mode ?? 'đang tải'}. Kênh có nhà cung cấp được cấu hình sẽ tự gửi; kênh còn lại giữ chế độ ghi nhận thủ công.`} />
       </Form>
     </Modal>
 
@@ -195,14 +215,16 @@ export function CampaignsPage() {
     </Modal>
 
     <Modal title={selected ? `Báo cáo: ${selected.name}` : 'Báo cáo'} open={!!selected} onCancel={() => setSelected(null)} footer={<Button onClick={() => setSelected(null)}>Đóng</Button>} width={920} destroyOnClose>
-      <Row gutter={[12, 12]}>{[['Người nhận', report.data?.recipients], ['Đã gửi', report.data?.sent], ['Gửi lỗi', report.data?.failed], ['Chuyển đổi', report.data?.conversions], ['Doanh thu', report.data?.revenue], ['ROI', report.data?.roi == null ? '—' : `${(Number(report.data.roi) * 100).toFixed(1)}%`]].map(([title, value]) => <Col span={8} key={String(title)}><Card><Statistic title={String(title)} value={value as any} /></Card></Col>)}</Row>
+      <Row gutter={[12, 12]}>{[['Người nhận', report.data?.recipients], ['Đã gửi', report.data?.sent], ['Gửi lỗi', report.data?.failed], ['Khách mua hàng', report.data?.conversions], ['Đơn được ghép tự động', report.data?.attributed_orders], ['Doanh thu', report.data?.revenue], ['ROI', report.data?.roi == null ? '—' : `${(Number(report.data.roi) * 100).toFixed(1)}%`]].map(([title, value]) => <Col span={8} key={String(title)}><Card><Statistic title={String(title)} value={value as any} /></Card></Col>)}</Row>
       <Typography.Title level={5}>So sánh phương án A/B</Typography.Title><Table rowKey="variant" pagination={false} dataSource={report.data?.variants ?? []} columns={[{ title: 'Phương án', dataIndex: 'variant' }, { title: 'Người nhận', dataIndex: 'recipients' }, { title: 'Đã gửi', dataIndex: 'sent' }, { title: 'Mở', dataIndex: 'opened' }, { title: 'Nhấp', dataIndex: 'clicked' }, { title: 'Chuyển đổi', dataIndex: 'conversions' }, { title: 'Doanh thu', dataIndex: 'revenue' }]} />
       <Typography.Title level={5}>Trạng thái từng lượt gửi</Typography.Title>
       <Table rowKey="id" loading={deliveries.isLoading} dataSource={deliveries.data ?? []} pagination={{ pageSize: 5 }} scroll={{ x: 700 }} columns={[
-        { title: 'Khách hàng', render: (_: unknown, r: any) => <>{r.customer_name} · #{r.customer_id}<div>{r.phone}</div></> }, { title: 'Phương án', dataIndex: 'variant' }, { title: 'Trạng thái', dataIndex: 'status', render: (v: string) => ({ QUEUED: 'Đang chờ gửi', SENT: 'Đã gửi', FAILED: 'Gửi lỗi' } as any)[v] ?? v }, { title: 'Số lần thử', dataIndex: 'attempts' },
-        { title: 'Cập nhật', render: (_: unknown, r: any) => <Space wrap>{r.status === 'QUEUED' && <><Button size="small" onClick={() => delivery.mutate({ id: r.id, status: 'SENT' })}>Ghi nhận đã gửi</Button><Button size="small" danger onClick={() => delivery.mutate({ id: r.id, status: 'FAILED' })}>Ghi nhận lỗi</Button></>}{r.status === 'FAILED' && <Button size="small" onClick={() => retry.mutate(r.id)}>Xếp hàng gửi lại</Button>}{r.status === 'SENT' && <>{(['OPEN', 'CLICK', 'CONVERSION'] as const).map((type) => <Button key={type} size="small" onClick={() => { setEventTarget({ id: r.id, type }); eventForm.resetFields() }}>{({ OPEN: 'Ghi nhận mở', CLICK: 'Ghi nhận nhấp', CONVERSION: 'Ghi nhận mua hàng' } as any)[type]}</Button>)}</>}</Space> },
+        { title: 'Khách hàng', render: (_: unknown, r: any) => <>{r.customer_name} · #{r.customer_id}<div>{r.phone}</div></> }, { title: 'Bước', dataIndex: 'step_no', render: (v: number) => v > 1 ? `Bước ${v}` : 'Bước đầu' }, { title: 'Phương án', dataIndex: 'variant' }, { title: 'Trạng thái', dataIndex: 'status', render: (v: string) => ({ QUEUED: 'Đang chờ gửi', SENT: 'Đã gửi', FAILED: 'Gửi lỗi' } as any)[v] ?? v }, { title: 'Nhà cung cấp', dataIndex: 'provider_status', render: (v: string) => ({ ACCEPTED: 'Đã nhận yêu cầu', DELIVERED: 'Đã gửi tới khách', FAILED: 'Báo gửi lỗi' } as any)[v] ?? '—' }, { title: 'Chi tiết lỗi', dataIndex: 'last_error', render: (v: string) => v || '—' }, { title: 'Mã nhà cung cấp', dataIndex: 'provider_ref', render: (v: string) => v || '—' },
+        { title: 'Cập nhật', render: (_: unknown, r: any) => <Space wrap>{r.status === 'QUEUED' && (deliveryMode.data?.automaticChannels.includes(selected?.channel ?? '')
+          ? <Tag color="blue">Đang chờ hệ thống gửi</Tag>
+          : <><Button size="small" onClick={() => delivery.mutate({ id: r.id, status: 'SENT' })}>Ghi nhận đã gửi</Button><Button size="small" danger onClick={() => delivery.mutate({ id: r.id, status: 'FAILED' })}>Ghi nhận lỗi</Button></>)}{r.status === 'FAILED' && <Button size="small" onClick={() => retry.mutate(r.id)}>Xếp hàng gửi lại</Button>}{r.status === 'SENT' && <>{(['OPEN', 'CLICK', 'CONVERSION'] as const).map((type) => <Button key={type} size="small" onClick={() => { setEventTarget({ id: r.id, type }); eventForm.resetFields() }}>{({ OPEN: 'Ghi nhận mở', CLICK: 'Ghi nhận nhấp', CONVERSION: 'Ghi nhận mua hàng' } as any)[type]}</Button>)}</>}</Space> },
       ]} />
-      <Typography.Text type="secondary">Doanh thu/ROI chỉ tính sự kiện mua hàng được ghi nhận cho lượt gửi; chưa tự đối soát hóa đơn. ROI = (doanh thu được ghi nhận − ngân sách) / ngân sách.</Typography.Text>
+      <Alert type="info" showIcon style={{ marginTop: 12 }} message={report.data?.attributionNote ?? 'Đơn hàng được ghép với lượt gửi CRM gần nhất của cùng khách trong vòng 7 ngày.'} description="ROI = (doanh thu được ghi nhận − ngân sách) / ngân sách. Số đơn được ghép tự động chỉ có sau khi chạy migration CRM mới." />
     </Modal>
     <Modal title="Ghi nhận sự kiện" open={!!eventTarget} onCancel={() => setEventTarget(null)} onOk={() => eventForm.submit()} confirmLoading={recordEvent.isPending}>
       <Form form={eventForm} layout="vertical" onFinish={(v) => recordEvent.mutate(v)}>

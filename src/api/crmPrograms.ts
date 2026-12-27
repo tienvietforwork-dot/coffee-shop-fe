@@ -5,10 +5,13 @@ export type Campaign = {
   channel:'EMAIL'|'SMS'|'ZALO'|'IN_APP'
   subject:string; content:string; offer_text?:string; variant_a_content?:string; variant_b_content?:string; ab_test:boolean
   budget:number; scheduled_at?:string; launched_at?:string; audience_count:number; sent_count:number; failed_count:number
+  zalo_template_id?:string; zalo_param_order?:string
+  journey_steps?:{stepNo?:number;delayHours:number;subject?:string;content:string}[]
 }
 export type MessageTemplate = { id:number; name:string; channel:string; subject?:string; content:string; description?:string; active:boolean }
 export const crmProgramsApi = {
   campaigns: () => crmClient.get<Campaign[]>('/campaigns').then(r=>r.data),
+  deliveryMode: () => crmClient.get<{mode:string;automaticChannels:string[]}>('/campaigns/delivery-mode').then(r=>r.data),
   saveCampaign: (body:Record<string,unknown>, id?:number) => (id?crmClient.put<Campaign>(`/campaigns/${id}`,body):crmClient.post<Campaign>('/campaigns',body)).then(r=>r.data),
   deleteCampaign: (id:number) => crmClient.delete(`/campaigns/${id}`),
   launchCampaign: (id:number,journey=false) => crmClient.post<Campaign>(journey?`/campaigns/journeys/${id}/run`:`/campaigns/${id}/launch`).then(r=>r.data),
