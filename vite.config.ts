@@ -7,7 +7,7 @@ import path from "node:path";
  * VITE_API_URL=/api and every backend is reached through the Vite dev server.
  *   /api/crm/*, /api/stats/*      -> that app, with the module prefix dropped
  *   /api/promotions/*             -> app-promotions, preserving its controller path
- *   /api/vouchers                 -> app-promotions
+ *   /api/vouchers/*, /api/voucher/* -> app-promotions
  *   /api/*, /ws                   -> app-core
  * Targets come from .env.local (CORE_URL, CRM_URL, STATS_URL, PROMOTIONS_URL).
  * Keep these rules in sync with coffee-shop-be/nginx-gateway/templates/default.conf.template.
@@ -38,6 +38,7 @@ function devGateway(env: Record<string, string>): Record<string, ProxyOptions> {
   return {
     "/api/crm": module("crm", env.CRM_URL || "http://localhost:8081"),
     "/api/stats": module("stats", env.STATS_URL || "http://localhost:8082"),
+    "/api/voucher/": target(promotions),
     "/api/vouchers": target(promotions),
     "/api/promotions": target(promotions),
     "/api": target(core),

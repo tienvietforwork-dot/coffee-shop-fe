@@ -1,6 +1,6 @@
 import apiClient from './client'
 export type AnalyticsRow = Record<string, string | number | null>
-export interface MerchAnalyticsReport { from: string; to: string; orders: { orders: number; revenue: number; aov: number }; products: AnalyticsRow[]; bundles: AnalyticsRow[]; crossSell: AnalyticsRow[]; upsell: AnalyticsRow[]; recommendations: AnalyticsRow[]; tracking: Record<string, boolean>; note: string }
+export interface MerchAnalyticsReport { from: string; to: string; orders: { orders: number; revenue: number; aov: number }; products: AnalyticsRow[]; bundles: AnalyticsRow[]; crossSell: AnalyticsRow[]; upsell: AnalyticsRow[]; recommendations: AnalyticsRow[]; placementSections: AnalyticsRow[]; tracking: Record<string, boolean>; note: string }
 const base = '/stats/merchandising-analytics'
 export const merchandisingAnalyticsApi = {
     report: (from: string, to: string) => apiClient.get<MerchAnalyticsReport>(`${base}/report`, { params: { from, to } }).then(r => r.data),

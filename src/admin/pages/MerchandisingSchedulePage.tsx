@@ -5,6 +5,7 @@ import dayjs from 'dayjs'
 import { merchandisingApi } from '@/api/merchandising'
 import { merchandisingScheduleApi as api, type LegacyScheduleSlot, type SchedulePayload, type ScheduleRow, type ScheduleSlot } from '@/api/merchandisingSchedule'
 import { errorMessage } from '@/api/client'
+import { MerchandisingHistoryButton } from '@/admin/components/MerchandisingHistoryButton'
 const { Title, Text } = Typography
 const slots: { value: ScheduleSlot; label: string }[] = [{ value: 'MORNING', label: 'Buổi sáng (05:00–12:00)' }, { value: 'AFTERNOON', label: 'Buổi chiều (12:00–18:00)' }, { value: 'WEEKEND', label: 'Cuối tuần' }]
 const legacySlotLabels: Record<LegacyScheduleSlot, string> = { SEASONAL: 'Mùa vụ (lịch cũ)', CUSTOM: 'Theo khoảng thời gian (lịch cũ)' }
@@ -151,6 +152,7 @@ export function MerchandisingSchedulePage() {
           </Space>
         } },
         { title: 'Thao tác', render: (_: unknown, r: ScheduleRow) => <Space wrap>
+          <MerchandisingHistoryButton type="SCHEDULE" id={r.id} title={r.name} />
           <Button size="small" title={r.status === 'PUBLISHED' ? 'Thu hồi lịch trước khi sửa' : undefined} disabled={r.status === 'PUBLISHED'} onClick={() => edit(r)}>Sửa</Button>
           <Button size="small" onClick={() => run(() => r.status === 'PUBLISHED' ? api.unpublish(r.id) : api.publish(r.id))}>{r.status === 'PUBLISHED' ? 'Thu hồi' : 'Công bố'}</Button>
           <Button size="small" onClick={() => show(r)}>Xem trước</Button>

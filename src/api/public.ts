@@ -39,6 +39,9 @@ export const publicApi = {
     note?: string
     /** nhận thông báo đơn qua email */
     customerEmail?: string
+    recommendationVisitorId?: string
+    recommendationAttributions?: { ruleId: number; coffeeId: number; impressionId: string }[]
+    placementAttributions?: { placementId: number; coffeeId: number; impressionId: string }[]
   }) => apiClient.post<Order>('/public/checkout', body).then((r) => r.data),
 
   order: (code: string) => apiClient.get<Order>(`/public/orders/${code}`).then((r) => r.data),
@@ -58,6 +61,9 @@ export const publicApi = {
 
   addressSuggest: (q: string, area?: { ward?: string; province?: string }) =>
     apiClient.get<string[]>('/public/address-suggest', { params: { q, ...area } }).then((r) => r.data),
+
+  /** nối Zalo của khách với đơn: link mở bot + mã khách nhắn cho bot */
+  zaloLink: (code: string) => apiClient.post<{ available: boolean; linked: boolean; botLink?: string; code?: string }>(`/public/orders/${encodeURIComponent(code)}/zalo-link`).then((r) => r.data),
 
   invoices: (code: string) => apiClient.get<Array<Record<string, any>>>(`/public/orders/${encodeURIComponent(code)}/invoices`).then((r) => r.data),
 

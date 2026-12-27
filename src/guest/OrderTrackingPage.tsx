@@ -8,6 +8,7 @@ import type { InvoiceBuyer, Order, OrderStatus } from '@/api/types'
 import { InvoiceBuyerFields } from '@/admin/components/InvoiceBuyerForm'
 import { ORDER_STATUS, ORDER_TYPE, PAYMENT_METHOD, PAYMENT_STATUS, SHIPMENT_STATUS, dateTime, money } from '@/lib/format'
 import { useOrderLive } from './useOrderLive'
+import { ZaloLinkPanel } from './ZaloLinkPanel'
 
 const FINAL: OrderStatus[] = ['COMPLETED', 'CANCELLED', 'REJECTED', 'NO_SHOW']
 
@@ -108,6 +109,8 @@ export function OrderTrackingPage() {
           <Steps className="g-track-steps" labelPlacement="vertical" size="small" current={current} status={order.status === 'COMPLETED' ? 'finish' : 'process'} items={st.map((s) => ({ title: s.title }))} responsive />
         </div>
       )}
+
+      {!finished && order.channel !== 'COUNTER' && <ZaloLinkPanel orderCode={order.orderCode} />}
 
       <div className="g-panel">
         <h3>Chi tiết</h3>

@@ -4,4 +4,5 @@ export type SuggestionTracking = {
   ruleId: number
   coffeeId: number
   impressionId: string
+  variant?: 'A' | 'B'
 }
