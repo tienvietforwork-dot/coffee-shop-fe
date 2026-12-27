@@ -58,7 +58,7 @@ export function PosOrder({ target, onBack, onSwitch }: {
   const draft = target.draft
 
   const { data: menu } = useQuery({ queryKey: ['menu'], queryFn: publicApi.menu })
-  const { data: bundleData } = useQuery({ queryKey: ['merch-public-bundles'], queryFn: merchandisingApi.publicBundles, retry: 1 })
+  const { data: bundleData } = useQuery({ queryKey: ['merch-public-bundles'], queryFn: merchandisingApi.publicBundles, retry: 1, refetchInterval: 60_000 })
   const [cat, setCat] = useState<number | 'all' | 'combo'>('all')
   const [search, setSearch] = useState('')
   const [lines, setLines] = useState<Line[]>(draft?.lines ?? [])

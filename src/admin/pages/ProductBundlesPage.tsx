@@ -2,10 +2,10 @@ import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  App, Avatar, Button, Card, Col, Form, Input, InputNumber, Modal, Popconfirm, Row, Select, Space, Table, Tag,
+  App, Avatar, Button, Card, Col, DatePicker, Form, Input, InputNumber, Modal, Popconfirm, Row, Select, Space, Table, Tag,
   Typography, Alert,
 } from 'antd'
-import dayjs from 'dayjs'
+import dayjs, { type Dayjs } from 'dayjs'
 import { coreApi } from '@/api/core'
 import { errorMessage } from '@/api/client'
 import {
@@ -23,6 +23,7 @@ type BundleForm = {
   description?: string
   image?: ImageValue
   bundlePrice?: number
+  freePeriod?: Dayjs[]
   salesLimit?: number | null
   perCustomerLimit?: number | null
   items: { coffeeId?: number; quantity?: number }[]
@@ -33,6 +34,7 @@ const isSellable = (coffee: { status: string; autoSoldOut?: boolean }) =>
 
 const discountPercent = (saving: number, original: number) =>
   original > 0 ? Math.round((Math.max(0, saving) / original) * 100) : 0
+const bundleDiscount = (total: number) => total <= 0 ? 0 : total < 100000 ? 5 : total < 200000 ? 10 : total < 300000 ? 15 : 20
 const MAX_BUNDLE_COMPONENTS = 5
 const componentSignature = (items: { coffeeId: number; quantity: number }[]) =>
   items.map((item) => `${item.coffeeId}:${item.quantity}`).sort().join('|')
@@ -48,7 +50,7 @@ const storeEligible = (bundle: Bundle) => bundle.status === 'ACTIVE'
   && bundle.availableNow
   && bundleSignature(bundle) !== null
   && bundle.items.every((item) => item.coffee.categoryType === 'DRINK' && isSellable(item.coffee))
-  && Number(bundle.bundlePrice) > 0
+  && (Number(bundle.bundlePrice) > 0 || bundle.freeNow === true)
   && Number(bundle.bundlePrice) <= Number(bundle.standalonePrice)
 
 export function ProductBundlesPage() {
@@ -104,17 +106,18 @@ export function ProductBundlesPage() {
     if (new Set(bundle.items.map((item) => item.coffee.id)).size !== bundle.items.length) return 'Trùng cà phê trong combo'
     if (bundle.items.some((item) => item.coffee.categoryType !== 'DRINK')) return 'Thành phần không phải đồ uống'
     if (bundle.items.some((item) => !isSellable(item.coffee))) return 'Có món đang ẩn hoặc hết hàng'
-    if (Number(bundle.bundlePrice) <= 0 || Number(bundle.bundlePrice) > Number(bundle.standalonePrice)) return 'Giá combo cần được kiểm tra'
+    if ((Number(bundle.bundlePrice) <= 0 && !bundle.freeNow) || Number(bundle.bundlePrice) > Number(bundle.standalonePrice)) return 'Giá combo cần được kiểm tra'
     if (duplicateBundleIds.has(bundle.id) && !customerVisibleBundleIds.has(bundle.id)) return 'Trùng cấu hình; khách thấy combo giá thấp hơn'
     return customerVisibleBundleIds.has(bundle.id) ? 'Đang hiển thị với khách' : 'Chưa đủ điều kiện hiển thị'
   }
   const [form] = Form.useForm<BundleForm>()
   const watchedItems = Form.useWatch('items', form) ?? []
-  const watchedBundlePrice = Form.useWatch('bundlePrice', form) ?? 0
+  const freePeriod = Form.useWatch('freePeriod', form)
+  const freeAtPreview = !!freePeriod?.[0] && !!freePeriod?.[1]
+    && !dayjs().isBefore(freePeriod[0]) && dayjs().isBefore(freePeriod[1])
   const [editing, setEditing] = useState<Bundle | null>(null)
   const [dialog, setDialog] = useState(false)
   const [saving, setSaving] = useState(false)
-  const [priceNeedsReentry, setPriceNeedsReentry] = useState(false)
   const [bundleSearch, setBundleSearch] = useState('')
   const [bundleStatus, setBundleStatus] = useState('ALL')
 
@@ -123,9 +126,10 @@ export function ProductBundlesPage() {
     const quantity = Number(item.quantity) || 0
     return total + (coffee ? Number(coffee.price) * quantity : 0)
   }, 0)
-  const savingAmount = Math.max(0, standalonePrice - Number(watchedBundlePrice || 0))
+  const appliedDiscount = bundleDiscount(standalonePrice)
+  const automaticPrice = Math.round(standalonePrice * (100 - appliedDiscount) / 100)
+  const savingAmount = Math.max(0, standalonePrice - automaticPrice)
   const savingPercent = discountPercent(savingAmount, standalonePrice)
-  const priceOverLimit = standalonePrice > 0 && Number(watchedBundlePrice) > standalonePrice
 
   const pending = useMutation({
     mutationFn: async (fn: () => Promise<unknown>) => fn(),
@@ -158,7 +162,6 @@ export function ProductBundlesPage() {
 
   const open = (bundle?: Bundle) => {
     setEditing(bundle ?? null)
-    setPriceNeedsReentry(false)
     const items: { coffeeId?: number; quantity: number }[] = bundle?.items.map((item) => ({ coffeeId: item.coffee.id, quantity: item.quantity })) ?? []
     while (items.length < 2) items.push({ quantity: 1 })
 
@@ -168,6 +171,7 @@ export function ProductBundlesPage() {
       description: bundle.description ?? '',
       image: bundle.imageUrl ? { id: bundle.imageId ?? undefined, url: bundle.imageUrl } : undefined,
       bundlePrice: bundle.bundlePrice,
+      freePeriod: bundle.freeStartsAt && bundle.freeEndsAt ? [dayjs(bundle.freeStartsAt), dayjs(bundle.freeEndsAt)] : undefined,
       salesLimit: bundle.salesLimit ?? null,
       perCustomerLimit: bundle.perCustomerLimit ?? null,
       items,
@@ -210,11 +214,8 @@ export function ProductBundlesPage() {
       }
       const calculatedStandalone = selected.reduce((total, item) =>
         total + Number(item.coffee!.price) * item.quantity, 0)
-      if (Number(value.bundlePrice) > calculatedStandalone) {
-        form.setFields([{
-          name: 'bundlePrice',
-          errors: [`Giá combo không được vượt tổng giá lẻ ${money(calculatedStandalone)}`],
-        }])
+      if (calculatedStandalone <= 0) {
+        message.error('Tổng giá lẻ phải lớn hơn 0')
         return
       }
       const body: BundlePayload = {
@@ -222,7 +223,9 @@ export function ProductBundlesPage() {
         description: value.description?.trim() || undefined,
         imageId: value.image?.id,
         imageUrl: value.image?.id ? undefined : value.image?.url?.trim() || undefined,
-        bundlePrice: Number(value.bundlePrice),
+        bundlePrice: Math.round(calculatedStandalone * (100 - bundleDiscount(calculatedStandalone)) / 100),
+        freeStartsAt: value.freePeriod?.[0]?.format('YYYY-MM-DDTHH:mm:ss') ?? null,
+        freeEndsAt: value.freePeriod?.[1]?.format('YYYY-MM-DDTHH:mm:ss') ?? null,
         salesLimit: value.salesLimit == null ? null : Number(value.salesLimit),
         perCustomerLimit: value.perCustomerLimit == null ? null : Number(value.perCustomerLimit),
         status: editing?.status ?? 'DRAFT',
@@ -373,14 +376,6 @@ export function ProductBundlesPage() {
       <Form
         form={form}
         layout="vertical"
-        onValuesChange={(changed) => {
-          if (Object.prototype.hasOwnProperty.call(changed, 'items')) {
-            form.setFieldValue('bundlePrice', undefined)
-            setPriceNeedsReentry(true)
-          } else if (changed.bundlePrice != null) {
-            setPriceNeedsReentry(false)
-          }
-        }}
       >
         <Form.Item name="name" label="Tên combo" rules={[{ required: true, whitespace: true, message: 'Nhập tên combo' }, { max: 150, message: 'Tên tối đa 150 ký tự' }]}>
           <Input maxLength={150} showCount />
@@ -446,22 +441,15 @@ export function ProductBundlesPage() {
             })}
             <Row gutter={[16, 8]}>
               <Col xs={24} sm={8}><Typography.Text>Giá lẻ trước: <Typography.Text delete>{money(standalonePrice)}</Typography.Text></Typography.Text></Col>
-              <Col xs={24} sm={8}><Typography.Text>Giá combo sau: <Typography.Text strong>{watchedBundlePrice ? money(Number(watchedBundlePrice)) : 'Chưa nhập'}</Typography.Text></Typography.Text></Col>
-              <Col xs={24} sm={8}><Typography.Text type={savingAmount > 0 ? 'success' : undefined}>Tiết kiệm: {money(savingAmount)} ({savingPercent}%)</Typography.Text></Col>
+              <Col xs={24} sm={8}><Typography.Text>Giá combo hiện tại: <Typography.Text strong>{standalonePrice > 0 ? money(freeAtPreview ? 0 : automaticPrice) : 'Chưa có'}</Typography.Text></Typography.Text></Col>
+              <Col xs={24} sm={8}><Typography.Text type={savingAmount > 0 ? 'success' : undefined}>Tiết kiệm: {money(freeAtPreview ? standalonePrice : savingAmount)} ({freeAtPreview ? 100 : savingPercent}%)</Typography.Text></Col>
             </Row>
-            {priceOverLimit && <Typography.Text type="danger">Giá combo không được vượt tổng giá lẻ {money(standalonePrice)}.</Typography.Text>}
-            {priceNeedsReentry && <Typography.Text type="warning">Thành phần đã thay đổi; hãy nhập lại giá combo để kiểm tra theo tổng giá lẻ mới.</Typography.Text>}
+            <Typography.Text type="secondary">Giảm tự động {appliedDiscount}% theo tổng giá lẻ ngoài thời gian miễn phí. Dưới 100.000đ giảm 5%, từ 100.000đ giảm 10%, từ 200.000đ giảm 15%, từ 300.000đ giảm 20%.</Typography.Text>
           </Space>
         </Card>
 
-        <Form.Item name="bundlePrice" label="Giá combo (đ)" rules={[
-          { required: true, message: 'Nhập giá bán combo sau ưu đãi' },
-          { type: 'number', min: 1, message: 'Giá combo phải lớn hơn 0' },
-          { validator: (_, value) => standalonePrice > 0 && Number(value) > standalonePrice
-            ? Promise.reject(new Error(`Giá combo không được vượt tổng giá lẻ ${money(standalonePrice)}`))
-            : Promise.resolve() },
-        ]}>
-          <InputNumber min={1} precision={0} style={{ width: '100%' }} placeholder="Nhập giá khách sẽ trả" />
+        <Form.Item name="freePeriod" label="Thời gian giảm 100% (tùy chọn)" extra="Để trống để áp dụng giá combo thông thường. Trong khoảng đã chọn, combo có giá 0đ. Giờ Việt Nam.">
+          <DatePicker.RangePicker showTime format="DD/MM/YYYY HH:mm" style={{ width: '100%' }} />
         </Form.Item>
 
         <Form.Item name="salesLimit" label="Giới hạn số combo được bán" extra="Để trống nếu không giới hạn. Hệ thống khóa lượt đặt cuối để tránh bán vượt số lượng.">
@@ -473,7 +461,7 @@ export function ProductBundlesPage() {
         </Form.Item>
 
         <Alert type="info" showIcon message="Lịch bán được quản lý chung tại Lịch trưng bày" description="Sau khi lưu combo, mở Lịch trưng bày để đặt khung giờ/ngày áp dụng. Combo không có lịch riêng trong biểu mẫu này." />
-        <Typography.Text type="secondary">Giá combo phải nhỏ hơn hoặc bằng tổng giá bán lẻ của tất cả thành phần.</Typography.Text>
+        <Typography.Text type="secondary">Giá combo được hệ thống tính khi lưu và khi kích hoạt.</Typography.Text>
       </Form>
     </Modal>
   </div>
