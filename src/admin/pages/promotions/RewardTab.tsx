@@ -12,6 +12,8 @@ import { usePerm, P } from '@/lib/perm';
 type OrderLike = {
   status?: string;
   orderedAt?: string;
+  createdAt?: string;
+  completedAt?: string;
   totalAmount?: number | string | null;
 };
 
@@ -41,13 +43,23 @@ function progressColor(percent: number) {
   return colors[Math.floor(Math.min(Math.max(percent, 0), 100) / 10)];
 }
 
-function completedOrdersSince(orders: OrderLike[], startDate?: string) {
-  const start = startDate ? new Date(startDate).getTime() : NaN;
+function parseTimestamp(value?: string): number {
+  if (!value) return NaN;
+  const t = new Date(value).getTime();
+  return Number.isFinite(t) ? t : NaN;
+}
+
+function completedOrdersInWindow(orders: OrderLike[], startDate?: string, endDate?: string) {
+  const start = parseTimestamp(startDate);
+  const end = parseTimestamp(endDate);
+
   return orders.filter(order => {
     if (order.status !== 'COMPLETED') return false;
-    if (!Number.isFinite(start) || !order.orderedAt) return true;
-    const orderedTime = new Date(order.orderedAt).getTime();
-    return !Number.isFinite(orderedTime) || orderedTime >= start;
+    const orderTime = parseTimestamp(order.completedAt ?? order.orderedAt ?? order.createdAt);
+    if (!Number.isFinite(orderTime)) return true;
+    if (Number.isFinite(start) && orderTime < start) return false;
+    if (Number.isFinite(end) && orderTime > end) return false;
+    return true;
   });
 }
 
@@ -123,23 +135,25 @@ export function RewardsTab({ onRedeemed, compact = false }: RewardsTabProps) {
       ) : (
         <div style={{ display: 'grid', gap: compact ? 8 : 12 }}>
           {templates.map(template => {
-            const periodCompletedOrders = completedOrdersSince(orders.data ?? [], template.startDate);
+            const orderType = template.orderType ?? 'ALL';
+            const periodCompletedOrders = completedOrdersInWindow(orders.data ?? [], template.startDate, template.endDate);
             const periodTotalAmount = periodCompletedOrders.reduce((total, order) => total + toNumber(order.totalAmount), 0);
-            const requiredCount = toNumber(template.completedOrderCount);
-            const requiredAmount = toNumber(template.minOrderAmount);
-            const requiredPoints = toNumber(template.requiredPoints);
+            const requiredCount = Math.max(0, toNumber(template.completedOrderCount));
+            const requiredAmount = Math.max(0, toNumber(template.minOrderAmount));
+            const requiredPoints = Math.max(0, toNumber(template.requiredPoints));
             const qualifyingOrderCount = periodCompletedOrders.filter(order => toNumber(order.totalAmount) >= requiredAmount).length;
 
             const meetsOrderRequirement =
-              template.orderType === 'ALL' ||
-              (template.orderType === 'COUNT' && periodCompletedOrders.length >= requiredCount) ||
-              (template.orderType === 'AMOUNT' && periodTotalAmount >= requiredAmount) ||
-              (template.orderType === 'COUNT_AMOUNT' && qualifyingOrderCount >= requiredCount);
+              orderType === 'ALL' ||
+              (orderType === 'COUNT' && periodCompletedOrders.length >= requiredCount) ||
+              (orderType === 'AMOUNT' && periodTotalAmount >= requiredAmount) ||
+              (orderType === 'COUNT_AMOUNT' && qualifyingOrderCount >= requiredCount);
 
-            const hasOrderRequirement = template.orderType !== 'ALL';
+            const hasOrderRequirement = orderType !== 'ALL';
             const hasEnoughPoints = currentPoints >= requiredPoints;
             const redeemedQuantity = toNumber(template.redeemedQuantity);
-            const reachedPersonalLimit = toNumber(template.maxQuantity) > 0 && redeemedQuantity >= toNumber(template.maxQuantity);
+            const maxQuantity = toNumber(template.maxQuantity);
+            const reachedPersonalLimit = maxQuantity > 0 && redeemedQuantity >= maxQuantity;
             const reachedVoucherLimit = template.voucherMaxQuantity != null && toNumber(template.voucherMaxQuantity) > 0 && toNumber(template.voucherQuantity) >= toNumber(template.voucherMaxQuantity);
 
             let redemptionUnavailableReason = '';
@@ -197,18 +211,30 @@ export function RewardsTab({ onRedeemed, compact = false }: RewardsTabProps) {
                     fontSize: compact ? 12 : 13,
                   },
                 }}>
-                <div style={{ fontSize: compact ? 12.5 : 13.5 }}>
-                  <strong>{template.voucherName || 'Voucher'}</strong>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+                  <div style={{ fontSize: compact ? 12.5 : 13.5 }}>
+                    <strong>{template.voucherName || 'Voucher'}</strong>
+                    {template.voucherCode ? (
+                      <span className="g-muted" style={{ marginLeft: 6 }}>
+                        ({template.voucherCode})
+                      </span>
+                    ) : null}
+                  </div>
+                  {maxQuantity > 0 && (
+                    <span className="g-muted" style={{ fontSize: compact ? 11 : 12 }}>
+                      Đã đổi: {redeemedQuantity}/{maxQuantity}
+                    </span>
+                  )}
                 </div>
 
                 <div style={{ display: 'grid', gap: 6, marginTop: 8 }}>
-                  {template.orderType === 'ALL' && (
+                  {orderType === 'ALL' && (
                     <div className="g-muted" style={{ fontSize: compact ? 11.5 : 12.5 }}>
-                      Điều kiện: Không yêu cầu đơn hàng
+                      Điều kiện: Không yêu cầu đơn hàng · Điểm hiện có: {currentPoints}
                     </div>
                   )}
 
-                  {template.orderType === 'COUNT_AMOUNT' && (
+                  {orderType === 'COUNT_AMOUNT' && (
                     <div>
                       <div className="g-muted" style={{ marginBottom: 4, fontSize: compact ? 11.5 : 12.5 }}>
                         Hoàn thành {qualifyingOrderCount}/{requiredCount} đơn có giá trị {money(requiredAmount)} trở lên
@@ -217,7 +243,7 @@ export function RewardsTab({ onRedeemed, compact = false }: RewardsTabProps) {
                     </div>
                   )}
 
-                  {template.orderType === 'COUNT' && (
+                  {orderType === 'COUNT' && (
                     <div>
                       <div className="g-muted" style={{ marginBottom: 4, fontSize: compact ? 11.5 : 12.5 }}>
                         Hoàn thành số đơn: {periodCompletedOrders.length}/{requiredCount}
@@ -226,7 +252,7 @@ export function RewardsTab({ onRedeemed, compact = false }: RewardsTabProps) {
                     </div>
                   )}
 
-                  {template.orderType === 'AMOUNT' && (
+                  {orderType === 'AMOUNT' && (
                     <div>
                       <div className="g-muted" style={{ marginBottom: 4, fontSize: compact ? 11.5 : 12.5 }}>
                         Tổng giá trị mua: {money(periodTotalAmount)}/{money(requiredAmount)}
@@ -266,3 +292,5 @@ export function RewardsTab({ onRedeemed, compact = false }: RewardsTabProps) {
     </ServiceGate>
   );
 }
+
+export default RewardsTab;

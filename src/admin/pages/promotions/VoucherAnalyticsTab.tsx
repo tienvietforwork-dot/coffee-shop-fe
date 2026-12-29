@@ -8,7 +8,7 @@ import { promotionsApi, type PromotionType, type VoucherCampaignRow, type Vouche
 import { crmApi } from '@/api/crm';
 import { money } from '@/lib/format';
 import { ServiceGate } from '../../components/ServiceGate';
-import { PROMO_STATUS } from './PromotionsPage';
+import { PROMOTION_STATUS } from './Promotion';
 
 const MAX_COMPARE_DAYS = 31;
 const MIN_EXPORT_DAYS = 30;
@@ -249,7 +249,7 @@ const revenueChartData = useMemo( () => buildTimeSeriesChartData(voucherQuery.da
               <Table<VoucherCampaignRow> className="promotion-table voucher-analytics-table" size="small" rowKey="voucherId" pagination={{ pageSize: 10, size: 'small', showSizeChanger: true }} scroll={{ x: 1120 }} dataSource={campaigns} locale={{ emptyText: 'Chưa có dữ liệu chiến dịch voucher trong khoảng thời gian này' }}
                 columns={[
                   { title: 'Mã / Tên voucher', key: 'codeName', fixed: 'left', width: 220, render: (_, r) => (<><b>{r.code}</b><div className="a-muted small">{r.name}</div></>) },
-                  { title: 'Trạng thái', width: 120, render: (_, r) => <Tag color={PROMO_STATUS[r.status]?.color}>{PROMO_STATUS[r.status]?.label ?? r.status}</Tag> },
+                  { title: 'Trạng thái', width: 120, render: (_, r) => <Tag color={PROMOTION_STATUS[r.status]?.color}>{PROMOTION_STATUS[r.status]?.label ?? r.status}</Tag> },
                   { title: 'Nhóm KH', dataIndex: 'customerGroupName', width: 140, render: v => v || 'Tất cả' },
                   { title: 'Phát / Dùng', width: 115, align: 'center', render: (_, r) => `${r.issuedCount} / ${r.redeemedCount}` },
                   { title: 'Tỷ lệ sử dụng', dataIndex: 'conversionRatePct', width: 125, align: 'right', render: v => `${Number(v ?? 0).toFixed(1)}%` },
