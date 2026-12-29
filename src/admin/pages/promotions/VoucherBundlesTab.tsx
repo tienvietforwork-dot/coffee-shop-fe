@@ -116,9 +116,9 @@ const isTableLoading = bundlesQuery.isLoading || bundlesQuery.isFetching || save
     <ServiceGate module="Khuyến mãi" loading={bundlesQuery.isLoading} error={bundlesQuery.error}>
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, marginBottom: 16 }}>
         <Space wrap style={{ flex: '1 1 auto' }}>
-          <Input allowClear prefix={<SearchOutlined />} placeholder="Tìm mã hoặc tên gói..." style={{ width: 260 }} value={keyword} onChange={e => setKeyword(e.target.value)} />
-          <Select<PromotionStatus> allowClear aria-label="Lọc trạng thái gói" placeholder="Trạng thái" popupClassName="promotion-dropdown" style={{ width: 185 }} value={statusFilter} onChange={setStatusFilter} options={Object.entries(PROMOTION_STATUS_META).map(([value, meta]) => ({ value: value as PromotionStatus, label: meta.label, }))} />
-          <Select<CustomerGroupStatus> allowClear aria-label="Lọc đối tượng khách hàng" placeholder="Đối tượng" popupClassName="promotion-dropdown" style={{ width: 205 }} value={groupFilter} onChange={setGroupFilter} onOpenChange={setGroupFilterOpen} options={[ { value: 'ALL', label: 'Tất cả khách hàng' }, { value: 'CUSTOMER_GROUP', label: 'Theo nhóm khách hàng' }, ]} />
+          <Input allowClear prefix={<SearchOutlined />} placeholder="Tìm mã hoặc tên gói..." style={{ width: 300 }} value={keyword} onChange={e => setKeyword(e.target.value)} />
+          <Select<PromotionStatus> allowClear aria-label="Lọc trạng thái gói" placeholder="Trạng thái" popupClassName="promotion-dropdown" style={{ width: 215 }} value={statusFilter} onChange={setStatusFilter} options={Object.entries(PROMOTION_STATUS_META).map(([value, meta]) => ({ value: value as PromotionStatus, label: meta.label, }))} />
+          <Select<CustomerGroupStatus> allowClear aria-label="Lọc đối tượng khách hàng" placeholder="Đối tượng" popupClassName="promotion-dropdown" style={{ width: 215 }} value={groupFilter} onChange={setGroupFilter} onOpenChange={setGroupFilterOpen} options={[ { value: 'ALL', label: 'Tất cả khách hàng' }, { value: 'CUSTOMER_GROUP', label: 'Theo nhóm khách hàng' }, ]} />
         </Space>
         <Button type="primary" icon={<PlusOutlined />} onClick={openCreateModal}> Thêm gói voucher </Button>
       </div>

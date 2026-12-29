@@ -1,4 +1,4 @@
-import { useAuthStore } from '@/store/authStore'
+import { useAuthStore } from '@/store/authStore';
 
 /**
  * Permission codes – one per screen (+ a few action permissions), same as permissions.code in the DB
@@ -43,24 +43,24 @@ export const P = {
   USERS: 'users',
   ROLES: 'roles',
   ACCOUNT: 'account',
-} as const
+} as const;
 
 /** `can(code)` – true when the logged-in account has the permission. */
 export function usePerm() {
-  const permissions = useAuthStore((s) => s.permissions)
-  const codes = new Set(permissions.map((p) => p.code))
+  const permissions = useAuthStore(s => s.permissions);
+  const codes = new Set(permissions.map(p => p.code));
   return {
     can: (code: string) => codes.has(code),
-    canAny: (...list: string[]) => list.some((c) => codes.has(c)),
+    canAny: (...list: string[]) => list.some(c => codes.has(c)),
     /** Has at least one admin-system screen (i.e. Quản lý / Nhân viên). */
-    hasAdminAccess: permissions.some((p) => p.module !== 'customer'),
+    hasAdminAccess: permissions.some(p => p.module !== 'customer'),
     /** First admin screen the account may open – where to land after login. */
-    firstAdminPath: permissions.filter((p) => p.path && p.module !== 'customer').sort((a, b) => a.sortOrder - b.sortOrder)[0]?.path,
-  }
+    firstAdminPath: permissions.filter(p => p.path && p.module !== 'customer').sort((a, b) => a.sortOrder - b.sortOrder)[0]?.path,
+  };
 }
 
 export const ROLE_LABEL: Record<string, { text: string; color: string }> = {
   ADMIN: { text: 'Quản lý', color: 'gold' },
   STAFF: { text: 'Nhân viên', color: 'blue' },
   CUSTOMER: { text: 'Khách hàng', color: 'green' },
-}
+};

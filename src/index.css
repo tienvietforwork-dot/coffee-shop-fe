@@ -670,6 +670,61 @@ img { max-width: 100%; }
 .voucher-analytics-tab .voucher-compare-card .ant-card-extra { margin-inline-start: 0; max-width: 100%; }
 .voucher-analytics-tab .ant-table-wrapper { width: 100%; margin-top: 0; }
 @media (max-width: 768px) { .voucher-delete-popconfirm { max-width: calc(100vw - 24px); } .voucher-form-modal { width: calc(100vw - 24px) !important; max-width: calc(100vw - 24px); } .voucher-form-modal .ant-modal-body { max-height: calc(100vh - 140px); } .promotion-form-layout { grid-template-columns: 1fr; gap: 0; } .voucher-form-grid { grid-template-columns: minmax(0, 1fr); } .promotion-coffee-controls { grid-template-columns: 1fr; } .promotion-coffee-filters { grid-template-columns: 1fr; } }
+.campaign-end-popconfirm.ant-popover { max-width: 280px; }
+.campaign-end-popconfirm .ant-popover-inner { padding: 10px 12px; font-size: 12px; }
+.campaign-end-popconfirm .ant-popconfirm-title { font-size: 13px; font-weight: 600; }
+.campaign-end-popconfirm .ant-popconfirm-description { font-size: 12px; margin-top: 2px; }
+.campaign-end-popconfirm.ant-popover { max-width: 260px; }
+.campaign-end-popconfirm .ant-popover-inner { padding: 10px 12px; font-size: 12px; }
+.campaign-end-popconfirm .ant-popconfirm-buttons { margin-top: 8px; gap: 6px; }
+.campaign-end-popconfirm .ant-popconfirm-buttons .ant-btn.ant-btn-sm { height: 24px; padding: 0 10px; font-size: 12px; line-height: 22px; }
+.ant-table-ping-right .ant-table-cell-fix-right-first::after { box-shadow: none !important; }
+/* Campaign Banner */
+.g-banner-wrap { margin-top: 18px; }
+.g-banner { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 22px 26px; border-radius: 18px; overflow: hidden; color: #fff8f0; background: radial-gradient(circle at 88% 20%, rgba(245, 230, 200, 0.22), transparent 45%), linear-gradient(115deg, #2c1b12 0%, #5c3a21 55%, #8b5a2b 100%); box-shadow: 0 12px 28px rgba(44, 27, 18, 0.14); }
+.g-banner-copy { min-width: 0; max-width: 720px; }
+.g-banner-tag { display: inline-flex; align-items: center; gap: 6px; padding: 3px 11px; border-radius: 999px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #f5e6c8; background: rgba(255, 248, 240, 0.14); border: 1px solid rgba(245, 230, 200, 0.28); margin-bottom: 8px; }
+.g-banner-copy h2 { margin: 0; font-size: clamp(19px, 2.4vw, 26px); line-height: 1.25; font-weight: 700; color: #fff8f0; }
+.g-banner-copy p { margin: 6px 0 0; font-size: 14px; line-height: 1.5; color: rgba(255, 248, 240, 0.86); }
+.g-banner-btn { display: inline-flex; align-items: center; gap: 8px; padding: 11px 20px; border-radius: 12px; background: #f5e6c8; color: #2c1b12; font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap; flex-shrink: 0; transition: transform 0.18s ease, background-color 0.18s ease; }
+.g-banner-btn:hover { background: #fff1d6; transform: translateY(-1px); }
+
+/* Customer Notices */
+.g-notices { display: grid; gap: 10px; margin-top: 14px; }
+.g-notice { display: flex; align-items: flex-start; gap: 12px; padding: 13px 16px; border-radius: 14px; background: #fdf8f3; border: 1px solid rgba(129, 114, 104, 0.24); box-shadow: 0 4px 14px rgba(44, 27, 18, 0.04); }
+.g-notice-icon { margin-top: 2px; font-size: 17px; color: #8b5a2b; flex-shrink: 0; }
+.g-notice-body { flex: 1; min-width: 0; }
+.g-notice-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.g-notice-head strong { font-size: 14px; color: #2c1b12; }
+.g-notice-badge { display: inline-flex; align-items: center; padding: 1px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; color: #6b4414; background: #f5e6c8; }
+.g-notice-body p { margin: 3px 0 0; font-size: 13px; line-height: 1.45; color: #6e6259; }
+.g-notice-close { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border: 0; border-radius: 8px; background: transparent; color: #817268; cursor: pointer; flex-shrink: 0; transition: background-color 0.15s ease, color 0.15s ease; }
+.g-notice-close:hover { background: rgba(129, 114, 104, 0.12); color: #2c1b12; }
+
+/* Order Promotions Strip */
+.g-promos { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 14px; }
+.g-promo { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 14px; background: #ffffff; border: 1px solid rgba(129, 114, 104, 0.2); }
+.g-promo-icon { font-size: 18px; color: #8b5a2b; flex-shrink: 0; }
+.g-promo strong { display: block; font-size: 14px; color: #2c1b12; }
+.g-promo span { display: block; font-size: 12.5px; color: #6e6259; margin-top: 2px; }
+/* Home Bottom CTA */
+.g-home-cta { display: flex; justify-content: center; margin: 28px 0 40px; }
+.g-banner-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.g-banner-pill { padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 600; color: #2c1b12; background: #f5e6c8; }
+.g-banner-actions { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+.g-banner-nav { display: inline-flex; align-items: center; gap: 6px; padding: 4px; border-radius: 12px; background: rgba(255, 248, 240, 0.12); }
+.g-banner-nav-btn { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 0; border-radius: 9px; background: transparent; color: #fff8f0; cursor: pointer; }
+.g-banner-nav-btn:hover { background: rgba(255, 248, 240, 0.18); }
+.g-banner-counter { font-size: 12px; font-weight: 600; padding: 0 4px; color: #f5e6c8; }
+.g-banner-meta { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; vertical-align: middle; }
+.g-banner-tag,
+.g-banner-pill { display: inline-flex; align-items: center; height: 24px; padding: 0 11px; border-radius: 999px; font-size: 11px; font-weight: 600; line-height: 1; white-space: nowrap; box-sizing: border-box; margin-bottom: 0; }
+.g-banner-tag { letter-spacing: 0.06em; text-transform: uppercase; color: #f5e6c8; background: rgba(255, 248, 240, 0.14); border: 1px solid rgba(245, 230, 200, 0.28); }
+.g-banner-pill { color: #2c1b12; background: #f5e6c8; border: 1px solid transparent; }
+@media (max-width: 768px) { .g-banner-actions { width: 100%; flex-direction: column; align-items: stretch; } .g-banner-nav { justify-content: space-between; } }
+
+/* Responsive */
+@media (max-width: 768px) { .g-banner { flex-direction: column; align-items: flex-start; padding: 18px 20px; } .g-banner-btn { width: 100%; justify-content: center; } }
 
 /* ---- admin: lịch sử chat của chatbot ---- */
 .a-chat-log { display: flex; flex-direction: column; gap: 12px; }

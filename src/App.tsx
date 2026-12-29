@@ -57,7 +57,9 @@ const UpsellPage = lazy(() => import('@/admin/pages/UpsellPage').then(m => ({ de
 const ProductBundlesPage = lazy(() => import('@/admin/pages/ProductBundlesPage').then(m => ({ default: m.ProductBundlesPage })));
 const PromotionsPage = lazy(() => import('@/admin/pages/promotions/PromotionsPage').then(m => ({ default: m.PromotionsPage })));
 const VouchersPage = lazy(() => import('@/admin/pages/promotions/VouchersPage').then(m => ({ default: m.VouchersPage })));
-const PromotionAnalyticsPage = lazy(() => import('@/admin/pages/promotions/PromotionAnalyticsPage').then(m => ({ default: m.PromotionAnalyticsPage })));
+const CampaignPage = lazy(() => import('@/admin/pages/promotions/CampaignPage').then(m => ({ default: m.CampaignPage })));
+const QuestsPage = lazy(() => import('@/admin/pages/promotions/QuestsPage'));
+
 dayjs.locale('vi');
 const queryClient = new QueryClient({
   // Mọi lần tải dữ liệu thất bại (máy chủ tắt, 5xx, 403…) đều báo cho người dùng, kể cả trang không tự hiện lỗi.
@@ -68,13 +70,7 @@ const queryClient = new QueryClient({
 
 const theme = {
   token: { colorPrimary: '#6f4e37', colorLink: '#8a5a3b', colorSuccess: '#43805a', colorWarning: '#c8873a', colorError: '#bd5b4c', colorText: '#2b211c', colorTextSecondary: '#817268', colorBorder: '#e7ddd2', colorBorderSecondary: '#eee7df', colorBgLayout: '#f7f4ef', colorBgContainer: '#fffdfa', borderRadius: 11, borderRadiusLG: 17, controlHeight: 40, fontFamily: "'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', sans-serif", },
-  components: {
-    Button: { borderRadius: 10, primaryShadow: '0 5px 12px rgba(111, 78, 55, 0.16)', },
-    Card: { borderRadiusLG: 17, bodyPadding: 20, headerHeight: 54, headerFontSize: 15, },
-    Table: { borderRadius: 12, headerBg: '#f8f5f1', headerColor: '#514239', rowHoverBg: '#fbf7f2', borderColor: '#eee6dd', cellPaddingBlock: 13, cellPaddingInline: 15, },
-    Modal: { borderRadiusLG: 17, titleFontSize: 18, },
-    Tabs: { inkBarColor: '#c8873a', itemSelectedColor: '#6f4e37', itemHoverColor: '#9a6947', itemActiveColor: '#4a2e20', },
-  },
+  components: { Button: { borderRadius: 10, primaryShadow: '0 5px 12px rgba(111, 78, 55, 0.16)' }, Card: { borderRadiusLG: 17, bodyPadding: 20, headerHeight: 54, headerFontSize: 15 }, Table: { borderRadius: 12, headerBg: '#f8f5f1', headerColor: '#514239', rowHoverBg: '#fbf7f2', borderColor: '#eee6dd', cellPaddingBlock: 13, cellPaddingInline: 15 }, Modal: { borderRadiusLG: 17, titleFontSize: 18 }, Tabs: { inkBarColor: '#c8873a', itemSelectedColor: '#6f4e37', itemHoverColor: '#9a6947', itemActiveColor: '#4a2e20' }, },
 };
 
 export default function App() {
@@ -100,54 +96,60 @@ export default function App() {
               {/* Admin system */}
               <Route path="/admin/login" element={<LoginPage />} />
               <Route element={<RequireAdmin />}>
-                <Route element={ <RealtimeProvider> <AdminLayout /> </RealtimeProvider> }>
-                  <Route element={ <Suspense fallback={ <div className="a-center"> <Spin /> </div> }> <Outlet /> </Suspense> }>
-                    <Route path="/admin" element={ <AdminHome> <DashboardPage /> </AdminHome> } />
-                    <Route path="/admin/orders" element={ <Guard perm="orders"> <OrdersBoardPage /> </Guard> } /> <Route path="/admin/pos" element={ <Guard perm="pos"> <PosPage /> </Guard> } />
-                    <Route path="/admin/shipments" element={ <Guard perm="shipments"> <ShipmentsPage /> </Guard> } />
-                    <Route path="/admin/my-deliveries" element={ <Guard perm="my-deliveries"> <MyDeliveriesPage /> </Guard> } />
+                <Route
+                  element={ <RealtimeProvider> {' '} <AdminLayout />{' '} </RealtimeProvider> }>
+                  <Route
+                    element={ <Suspense fallback={ <div className="a-center"> {' '} <Spin />{' '} </div> }> {' '} <Outlet />{' '} </Suspense> }>
+                    <Route path="/admin" element={ <AdminHome> {' '} <DashboardPage />{' '} </AdminHome> } />
+                    <Route path="/admin/orders" element={ <Guard perm="orders"> {' '} <OrdersBoardPage />{' '} </Guard> } />{' '}
+                    <Route path="/admin/pos" element={ <Guard perm="pos"> {' '} <PosPage />{' '} </Guard> } />
+                    <Route path="/admin/shipments" element={ <Guard perm="shipments"> {' '} <ShipmentsPage />{' '} </Guard> } />
+                    <Route path="/admin/my-deliveries" element={ <Guard perm="my-deliveries"> {' '} <MyDeliveriesPage />{' '} </Guard> } />
                     <Route path="/admin/delivery-schedule" element={<Navigate to="/admin/orders" replace />} />
-                    <Route path="/admin/subscriptions" element={ <Guard perm="subscriptions"> <SubscriptionsPage /> </Guard> } />
-                    <Route path="/admin/incidents" element={ <Guard perm="incidents"> <IncidentsPage /> </Guard> } />
-                    <Route path="/admin/merchandising-analytics" element={ <Guard perm="stats"> <MerchandisingAnalyticsPage /> </Guard> } />
-                    <Route path="/admin/merchandising-schedule" element={ <Guard perm="menu"> <MerchandisingSchedulePage /> </Guard> } />
-                    <Route path="/admin/product-placement" element={ <Guard perm="menu"> <ProductPlacementPage /> </Guard> } />
+                    <Route path="/admin/subscriptions" element={ <Guard perm="subscriptions"> {' '} <SubscriptionsPage />{' '} </Guard> } />
+                    <Route path="/admin/incidents" element={ <Guard perm="incidents"> {' '} <IncidentsPage />{' '} </Guard> } />
+                    <Route path="/admin/merchandising-analytics" element={ <Guard perm="stats"> {' '} <MerchandisingAnalyticsPage />{' '} </Guard> } />
+                    <Route path="/admin/merchandising-schedule" element={ <Guard perm="menu"> {' '} <MerchandisingSchedulePage />{' '} </Guard> } />
+                    <Route path="/admin/product-placement" element={ <Guard perm="menu"> {' '} <ProductPlacementPage />{' '} </Guard> } />
                     <Route path="/admin/recommendation" element={<Navigate to="/admin/upsell" replace />} />
-                    <Route path="/admin/upsell" element={ <Guard perm="menu"> <UpsellPage /> </Guard> }
-                    />
+                    <Route path="/admin/upsell" element={ <Guard perm="menu"> {' '} <UpsellPage />{' '} </Guard> } />
                     <Route path="/admin/cross-sell" element={<Navigate to="/admin" replace />} />
-                    <Route path="/admin/product-bundles" element={ <Guard perm="menu"> <ProductBundlesPage /> </Guard> } />
-                    <Route path="/admin/coffees" element={ <Guard perm="menu"> <CoffeesPage /> </Guard> } />
-                    <Route path="/admin/categories" element={ <Guard perm="categories"> <CategoriesPage /> </Guard> } />
-                    <Route path="/admin/materials" element={ <Guard perm="materials"> <MaterialsPage /> </Guard> } />
-                    <Route path="/admin/cash-shifts" element={ <Guard perm="cash-shifts"> <CashShiftsPage /> </Guard> } />
-                    <Route path="/admin/work-shifts" element={ <Guard perm="work-shifts"> <WorkShiftsPage /> </Guard> } />
-                    <Route path="/admin/audit-logs" element={ <Guard perm="audit-logs"> <AuditLogsPage /> </Guard> } />
-                    <Route path="/admin/payment-reconciliation" element={ <Guard perm="payment-reconciliation"> <PaymentReconciliationPage /> </Guard> } />
+                    <Route path="/admin/product-bundles" element={ <Guard perm="menu"> {' '} <ProductBundlesPage />{' '} </Guard> } />
+                    <Route path="/admin/coffees" element={ <Guard perm="menu"> {' '} <CoffeesPage />{' '} </Guard> } />
+                    <Route path="/admin/categories" element={ <Guard perm="categories"> {' '} <CategoriesPage />{' '} </Guard> } />
+                    <Route path="/admin/materials" element={ <Guard perm="materials"> {' '} <MaterialsPage />{' '} </Guard> } />
+                    <Route path="/admin/cash-shifts" element={ <Guard perm="cash-shifts"> {' '} <CashShiftsPage />{' '} </Guard> } />
+                    <Route path="/admin/work-shifts" element={ <Guard perm="work-shifts"> {' '} <WorkShiftsPage />{' '} </Guard> } />
+                    <Route path="/admin/audit-logs" element={ <Guard perm="audit-logs"> {' '} <AuditLogsPage />{' '} </Guard> } />
+                    <Route path="/admin/payment-reconciliation" element={ <Guard perm="payment-reconciliation"> {' '} <PaymentReconciliationPage />{' '} </Guard> } />
                     <Route path="/admin/delivery-zones" element={<Navigate to="/admin/shipments?tab=fee" replace />} />
-                    <Route path="/admin/invoices" element={ <Guard perm="invoices"> <InvoicesPage /> </Guard> } />
-                    <Route path="/admin/notifications" element={ <Guard perm="notifications"> <NotificationsPage /> </Guard> } />
-                    <Route path="/admin/chatbot" element={ <Guard perm="chatbot"> <ChatbotPage /> </Guard> } />
-                    <Route path="/admin/tables" element={ <Guard perm="tables"> <TablesPage /> </Guard> } />
-                    <Route path="/admin/crm/customers" element={ <Guard perm="crm.customers"> <CustomerManagementPage /> </Guard> } />
-                    <Route path="/admin/crm/customer-quality" element={ <Guard perm="crm.customers"> <CustomerManagementPage legacyQualityRoute /> </Guard> } />
-                    <Route path="/admin/crm/interactions" element={ <Guard perm="crm.interactions"> <InteractionsPage /> </Guard> } />
-                    <Route path="/admin/crm/feedbacks" element={ <Guard perm="crm.feedbacks"> <FeedbacksPage /> </Guard> } />
-                    <Route path="/admin/crm/groups" element={ <Guard perm="crm.groups"> <GroupsPage /> </Guard> } />
-                    <Route path="/admin/crm/insights" element={ <Guard perm="crm.insights"> <InsightsPage /> </Guard> } />
-                    <Route path="/admin/crm/referrals" element={ <Guard perm="crm.groups"> <ReferralsPage /> </Guard> } />
-                    <Route path="/admin/promotions" element={ <Guard perm="promotions"> <PromotionsPage /> </Guard> } />
-                    <Route path="/admin/vouchers" element={ <Guard perm="vouchers"> <VouchersPage /> </Guard> } />
-                    <Route path="/admin/vouchers/voucher-detail" element={ <Guard perm="vouchers"> <VouchersPage /> </Guard> } />
+                    <Route path="/admin/invoices" element={ <Guard perm="invoices"> {' '} <InvoicesPage />{' '} </Guard> } />
+                    <Route path="/admin/notifications" element={ <Guard perm="notifications"> {' '} <NotificationsPage />{' '} </Guard> } />
+                    <Route path="/admin/chatbot" element={ <Guard perm="chatbot"> {' '} <ChatbotPage />{' '} </Guard> } />
+                    <Route path="/admin/tables" element={ <Guard perm="tables"> {' '} <TablesPage />{' '} </Guard> } />
+                    <Route path="/admin/crm/customers" element={ <Guard perm="crm.customers"> {' '} <CustomerManagementPage />{' '} </Guard> } />
+                    <Route path="/admin/crm/customer-quality" element={ <Guard perm="crm.customers"> {' '} <CustomerManagementPage legacyQualityRoute />{' '} </Guard> } />
+                    <Route path="/admin/crm/interactions" element={ <Guard perm="crm.interactions"> {' '} <InteractionsPage />{' '} </Guard> } />
+                    <Route path="/admin/crm/feedbacks" element={ <Guard perm="crm.feedbacks"> {' '} <FeedbacksPage />{' '} </Guard> } />
+                    <Route path="/admin/crm/groups" element={ <Guard perm="crm.groups"> {' '} <GroupsPage />{' '} </Guard> } />
+                    <Route path="/admin/crm/insights" element={ <Guard perm="crm.insights"> {' '} <InsightsPage />{' '} </Guard> } />
+                    <Route path="/admin/crm/referrals" element={ <Guard perm="crm.groups"> {' '} <ReferralsPage />{' '} </Guard> } />
+                    <Route path="/admin/promotions" element={ <Guard perm="promotions"> {' '} <PromotionsPage />{' '} </Guard> } />
+                    <Route path="/admin/vouchers" element={ <Guard perm="vouchers"> {' '} <VouchersPage />{' '} </Guard> } />
+                    <Route path="/admin/vouchers/voucher-detail" element={ <Guard perm="vouchers"> {' '} <VouchersPage />{' '} </Guard> } />
                     <Route path="/admin/vouchers/voucher-bundles" element={ <Guard perm="vouchers"> {' '} <VouchersPage />{' '} </Guard> } />
-                    <Route path="/admin/vouchers/voucher-templates" element={ <Guard perm="vouchers"> <VouchersPage /> </Guard> } />
-                    <Route path="/admin/vouchers/analytics" element={ <Guard perm="vouchers"> <VouchersPage /> </Guard> } />
-                    <Route path="/admin/promotions/analytics" element={ <Guard perm="promotions.analytics"> <PromotionAnalyticsPage /> </Guard> } />
-                    <Route path="/admin/stats" element={ <Guard perm="stats"> <StatsPage /> </Guard> } />
-                    <Route path="/admin/stats/customers" element={ <Guard perm="stats"> <CustomerAnalyticsPage /> </Guard> } /> 
-                    <Route path="/admin/staff" element={ <Guard perm="staff"> <StaffPage /> </Guard> } />
-                    <Route path="/admin/users" element={ <Guard perm="users"> <UsersPage /> </Guard> } />
-                    <Route path="/admin/roles" element={ <Guard perm="roles"> <RolesPage /> </Guard> } />
+                    <Route path="/admin/quests/voucher-templates" element={ <Guard perm="vouchers"> {' '} <CampaignPage />{' '} </Guard> } />
+                    <Route path="/admin/vouchers/analytics" element={ <Guard perm="vouchers"> {' '} <VouchersPage />{' '} </Guard> } />
+                    <Route path="/admin/promotions/analytics" element={ <Guard perm="promotions.analytics"> {' '} <PromotionsPage />{' '} </Guard> } />
+                    <Route path="/admin/campaigns" element={ <Guard perm="promotions"> <CampaignPage /> </Guard> } />
+                    <Route path="/admin/campaigns/analytics" element={ <Guard perm="promotions.analytics"> <CampaignPage /> </Guard> } />
+                    <Route path="/admin/quests" element={ <Guard perm="vouchers"> <QuestsPage /> </Guard> } />
+                    <Route path="/admin/quests/mini-games" element={ <Guard perm="vouchers"> <QuestsPage /> </Guard> } />
+                    <Route path="/admin/stats" element={ <Guard perm="stats"> {' '} <StatsPage />{' '} </Guard> } />
+                    <Route path="/admin/stats/customers" element={ <Guard perm="stats"> {' '} <CustomerAnalyticsPage />{' '} </Guard> } />
+                    <Route path="/admin/staff" element={ <Guard perm="staff"> {' '} <StaffPage />{' '} </Guard> } />
+                    <Route path="/admin/users" element={ <Guard perm="users"> {' '} <UsersPage />{' '} </Guard> } />
+                    <Route path="/admin/roles" element={ <Guard perm="roles"> {' '} <RolesPage />{' '} </Guard> } />
                   </Route>
                 </Route>
               </Route>
