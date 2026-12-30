@@ -44,6 +44,8 @@ export interface QuestItem { id: number; name: string; description?: string | nu
 export interface QuestPayload { name: string; description?: string | null; customerType: VoucherTemplateCustomerType; customerGroupId?: number | null; orderType: VoucherTemplateOrderType; completedOrderCount?: number | null; minOrderAmount?: number | null; rewardPoints: number; maxClaimsPerCustomer?: number | null; startDate: string; endDate: string; }
 export interface CampaignItem { id: number; campaignId: number; campaignCode: string; campaignName: string; campaignScopeStatus: CampaignScopeStatus; promotionId?: number; promotionCode?: string; promotionName?: string; voucherId?: number; voucherCode?: string; voucherName?: string; discountType: PromotionType; discountPercent: number; startDate: string; endDate: string; status: PromotionStatus; autoActivationStatus: AutoActivationStatus; sortOrder: number; isFeatured: boolean; note: string; }
 export interface Campaign { id: number; code: string; name: string; description: string; status: PromotionStatus | string; startDate: string; endDate: string; autoActivationStatus: AutoActivationStatus; items: CampaignItem[]; }
+/** Chiến dịch đang chạy, trả cho cả khách chưa đăng nhập. */
+export interface ActiveCampaign { id: number; code: string; name: string; description?: string; status: string; startDate: string; endDate: string; featuredCount: number; }
 export interface CampaignItemRequest { campaign?: number; campaignScopeStatus: CampaignScopeStatus; promotion?: number; voucher?: number; sortOrder?: number; isFeatured?: boolean; note?: string; }
 export interface CampaignRequest { code?: string; name: string; description?: string; startDate: string; endDate: string; status: AutoActivationStatus; campaignItems: CampaignItemRequest[]; }
 export interface CampaignItemPayload { id?: number; campaignScopeStatus: CampaignScopeStatus; promotion?: number | null; voucher?: number | null; sortOrder?: number; isFeatured?: boolean; note?: string | null; }
@@ -182,6 +184,7 @@ export const promotionsApi = {
   playMinigame: async (minigameId: number): Promise<MiniGamePlayResponse> => { const { data } = await apiClient.post<MiniGamePlayResponse>(`${QUEST_MINI_GAMES_ENDPOINT}/${minigameId}/play`); return data; },
   // CAMPAIGN
   campaigns: () => apiClient.get<Campaign[]>(CAMPAIGN_ENDPOINT).then(r => r.data),
+  activeCampaigns: () => apiClient.get<ActiveCampaign[]>(`${CAMPAIGN_ENDPOINT}/active`).then(r => r.data),
   createCampaign: (payload: CampaignRequest) => apiClient.post<Campaign>(CAMPAIGN_ENDPOINT, payload).then(r => r.data),
   updateCampaign: (id: number, payload: CampaignRequest) => apiClient.put<Campaign>(`${CAMPAIGN_ENDPOINT}/${id}`, payload).then(r => r.data),
   deleteCampaign: (id: number) => apiClient.delete<void>(`${CAMPAIGN_ENDPOINT}/${id}`).then(r => r.data),

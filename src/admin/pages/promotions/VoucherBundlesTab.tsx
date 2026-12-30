@@ -141,18 +141,18 @@ const isTableLoading = bundlesQuery.isLoading || bundlesQuery.isFetching || save
           }}
         >
           <div className="voucher-form-grid">
-            <Form.Item name="code" label="Mã gói (để trống để tự sinh)"> <Input disabled={Boolean(editBundle?.id)} placeholder="VD: VB_001" maxLength={50} /> </Form.Item>
-            <Form.Item name="name" label="Tên gói voucher" rules={[{ required: true, message: 'Nhập tên gói voucher' }, { max: 150 }]} > <Input placeholder="VD: Combo Cà Phê Sáng" maxLength={150} /> </Form.Item>
+            <Form.Item name="code" label="Mã gói (để trống để tự sinh)"><Input disabled={Boolean(editBundle?.id)} placeholder="VD: VB_001" maxLength={50} /></Form.Item>
+            <Form.Item name="name" label="Tên gói voucher" rules={[{ required: true, message: 'Nhập tên gói voucher' }, { max: 150 }]} ><Input placeholder="VD: Combo Cà Phê Sáng" maxLength={150} /></Form.Item>
           </div>
 
           <div className="voucher-form-grid">
-            <Form.Item name="price" label="Giá bán" rules={[{ required: true, message: 'Nhập giá bán' }]}> <MoneyInput min={0} /> </Form.Item>
-            <Form.Item name="validDays" label="Hạn dùng (ngày)" rules={[{ required: true, message: 'Nhập hạn dùng' }, { type: 'number', min: 1 }]} > <InputNumber min={1} style={{ width: '100%' }} /> </Form.Item>
-            <Form.Item name="maxQuantity" label="Số lượng tối đa" rules={[{ required: true, message: 'Nhập số lượng tối đa' }, { type: 'number', min: 1 }]} > <InputNumber min={1} style={{ width: '100%' }} /> </Form.Item>
+            <Form.Item name="price" label="Giá bán" rules={[{ required: true, message: 'Nhập giá bán' }]}><MoneyInput min={0} /></Form.Item>
+            <Form.Item name="validDays" label="Hạn dùng (ngày)" rules={[{ required: true, message: 'Nhập hạn dùng' }, { type: 'number', min: 1 }]} ><InputNumber min={1} style={{ width: '100%' }} /></Form.Item>
+            <Form.Item name="maxQuantity" label="Số lượng tối đa" rules={[{ required: true, message: 'Nhập số lượng tối đa' }, { type: 'number', min: 1 }]} ><InputNumber min={1} style={{ width: '100%' }} /></Form.Item>
           </div>
 
           <div className="voucher-form-grid">
-            <Form.Item name="customerGroupStatus" label="Đối tượng khách hàng" rules={[{ required: true, message: 'Chọn đối tượng áp dụng' }]} > <Select<CustomerGroupStatus> options={[ { value: 'ALL', label: 'Tất cả khách hàng' }, { value: 'CUSTOMER_GROUP', label: 'Theo nhóm khách hàng' }, ]} /> </Form.Item>
+            <Form.Item name="customerGroupStatus" label="Đối tượng khách hàng" rules={[{ required: true, message: 'Chọn đối tượng áp dụng' }]} ><Select<CustomerGroupStatus> options={[ { value: 'ALL', label: 'Tất cả khách hàng' }, { value: 'CUSTOMER_GROUP', label: 'Theo nhóm khách hàng' }, ]} /></Form.Item>
             {customerGroupStatus === 'CUSTOMER_GROUP' && (
               <Form.Item name="customerGroupId" label="Nhóm khách hàng" rules={[{ required: true, message: 'Vui lòng chọn nhóm khách hàng' }]} >
                 <Select allowClear showSearch placeholder="Chọn nhóm khách hàng" loading={groupsQuery.isFetching} optionFilterProp="label" options={groups.map(g => ({ value: g.id, label: g.name }))} />
@@ -173,8 +173,8 @@ const isTableLoading = bundlesQuery.isLoading || bundlesQuery.isFetching || save
               {(fields, { add, remove }) => {
                 const rows = fields.map((field, index) => ({ key: field.key, name: field.name, index }));
                 const itemColumns: TableColumnsType<(typeof rows)[number]> = [
-                  { title: 'Voucher', key: 'voucherId', render: (_, row) => { const usedIds = new Set<number>(); watchedItems.forEach((it: VoucherBundleFormItem | undefined, idx: number) => { if (idx !== row.index && it?.voucherId !== undefined) { usedIds.add(Number(it.voucherId)); } }); return ( <Form.Item name={[row.name, 'voucherId']} style={{ marginBottom: 0 }} rules={[{ required: true, message: 'Chọn voucher' }]} > <Select showSearch placeholder="Chọn voucher" optionFilterProp="label" options={selectableVouchers.map(v => ({ value: v.id, label: `${v.code ?? ''} - ${v.name ?? ''}`, disabled: usedIds.has(Number(v.id)), }))} /> </Form.Item> ); }, },
-                  { title: 'SL / gói', key: 'quantityPerBundle', width: 180, render: (_, row) => ( <Form.Item name={[row.name, 'quantityPerBundle']} style={{ marginBottom: 0 }} rules={[{ required: true, message: 'Nhập SL' }, { type: 'number', min: 1 }]} > <InputNumber min={1} style={{ width: '100%' }} /> </Form.Item> ), },
+                  { title: 'Voucher', key: 'voucherId', render: (_, row) => { const usedIds = new Set<number>(); watchedItems.forEach((it: VoucherBundleFormItem | undefined, idx: number) => { if (idx !== row.index && it?.voucherId !== undefined) { usedIds.add(Number(it.voucherId)); } }); return ( <Form.Item name={[row.name, 'voucherId']} style={{ marginBottom: 0 }} rules={[{ required: true, message: 'Chọn voucher' }]} ><Select showSearch placeholder="Chọn voucher" optionFilterProp="label" options={selectableVouchers.map(v => ({ value: v.id, label: `${v.code ?? ''} - ${v.name ?? ''}`, disabled: usedIds.has(Number(v.id)), }))} /></Form.Item> ); }, },
+                  { title: 'SL / gói', key: 'quantityPerBundle', width: 180, render: (_, row) => ( <Form.Item name={[row.name, 'quantityPerBundle']} style={{ marginBottom: 0 }} rules={[{ required: true, message: 'Nhập SL' }, { type: 'number', min: 1 }]} ><InputNumber min={1} style={{ width: '100%' }} /></Form.Item> ), },
                   { title: '', key: 'del', width: 48, render: (_, row) => ( <Button type="text" danger aria-label="Xóa dòng" icon={<DeleteOutlined />} onClick={() => remove(row.name)} /> ), },
                 ];
                 return (
@@ -193,7 +193,7 @@ const isTableLoading = bundlesQuery.isLoading || bundlesQuery.isFetching || save
       <SellBundleModal bundle={sellBundle} onClose={() => setSellBundle(null)} />
 
       <Modal title="Sửa số lượng hàng loạt" open={bulkModalOpen} okText="Áp dụng" cancelText="Hủy" destroyOnHidden onOk={handleBulkUpdateQty} onCancel={() => setBulkModalOpen(false)} >
-        <Form form={bulkQtyForm} layout="vertical" initialValues={{ quantityPerBundle: 1 }}> <Form.Item name="quantityPerBundle" label="Số lượng / gói mới" rules={[{ required: true, message: 'Nhập số lượng' }, { type: 'number', min: 1 }]} > <InputNumber min={1} style={{ width: '100%' }} /> </Form.Item> </Form>
+        <Form form={bulkQtyForm} layout="vertical" initialValues={{ quantityPerBundle: 1 }}> <Form.Item name="quantityPerBundle" label="Số lượng / gói mới" rules={[{ required: true, message: 'Nhập số lượng' }, { type: 'number', min: 1 }]} ><InputNumber min={1} style={{ width: '100%' }} /></Form.Item> </Form>
       </Modal>
 
       <Drawer title={mergedDetailBundle ? `Chi tiết gói ${mergedDetailBundle.code}` : 'Chi tiết gói voucher'} open={detailBundle !== null} placement="right" width={640} destroyOnHidden onClose={() => setDetailBundle(null)} >

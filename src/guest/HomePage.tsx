@@ -6,7 +6,7 @@ import dayjs from 'dayjs';
 
 import { errorMessage } from '@/api/client';
 import { publicApi } from '@/api/public';
-import { promotionsApi, type Campaign, type MiniGamePlayResponse, type MiniGameResponse } from '@/api/promotions';
+import { promotionsApi, type ActiveCampaign, type MiniGamePlayResponse, type MiniGameResponse } from '@/api/promotions';
 import type { MenuCoffee } from '@/api/types';
 import { date, money } from '@/lib/format';
 import { flyToCart } from '@/lib/flyToCart';
@@ -22,7 +22,7 @@ import MiniGamePlayModal from '@/admin/pages/promotions/MiniGamePlayModal';
 import RewardModal from '@/admin/pages/promotions/RewardModal';
 
 type CampaignBannerItem = { id: string | number; code?: string; name: string; description?: string; endDate?: string; featuredCount?: number; };
-type RawCampaignLike = { id?: number; code?: string; name: string; description?: string; status?: string; startDate?: string; endDate?: string; items?: Array<{ isFeatured?: boolean }>; };
+type RawCampaignLike = { id?: number; code?: string; name: string; description?: string; status?: string; startDate?: string; endDate?: string; featuredCount?: number; items?: Array<{ isFeatured?: boolean }>; };
 
 const isActiveCampaignInPeriod = (campaign: RawCampaignLike): boolean => {
   if ((campaign.status ?? '').toUpperCase() !== 'ACTIVE') return false;
@@ -93,7 +93,7 @@ export function HomePage() {
     return extMenu?.campaigns ?? extMenu?.activeCampaigns ?? [];
   }, [menu]);
 
-  const { data: fallbackCampaigns = [] } = useQuery<Campaign[]>({ queryKey: ['guest-active-campaigns'], queryFn: () => promotionsApi.campaigns(), enabled: menuCampaigns.length === 0, staleTime: 60_000, retry: false, });
+  const { data: fallbackCampaigns = [] } = useQuery<ActiveCampaign[]>({ queryKey: ['guest-active-campaigns'], queryFn: () => promotionsApi.activeCampaigns(), enabled: menuCampaigns.length === 0, staleTime: 60_000, retry: false, });
   const { data: rawMiniGames = [], isLoading: miniGamesLoading, isError: miniGamesError, error: miniGamesQueryError, refetch: refetchMiniGames, } = useQuery<MiniGameResponse[]>({ queryKey: ['guest-available-minigames'], queryFn: () => promotionsApi.availableMinigames(), staleTime: 30_000, retry: false, });
   const playableMiniGames = useMemo(() => { const list = Array.isArray(rawMiniGames) ? rawMiniGames.filter(isActiveMiniGameInPeriod) : []; return list.filter(g => g.gameType === 'LUCKY_WHEEL' || g.gameType === 'FLIP_CARD').map(g => withEffectiveUserPlays(g, localPlayedByGame)); }, [rawMiniGames, localPlayedByGame]);
   const playMutation = useMutation({
@@ -126,7 +126,7 @@ export function HomePage() {
 
   const campaignBanners = useMemo<CampaignBannerItem[]>(() => {
     const source: RawCampaignLike[] = menuCampaigns.length > 0 ? menuCampaigns : fallbackCampaigns;
-    return source.filter(isActiveCampaignInPeriod).map((c, idx) => ({ id: c.id ?? c.code ?? `cmp-active-${idx}`, code: c.code, name: c.name, description: c.description, endDate: c.endDate, featuredCount: c.items?.filter(i => i.isFeatured).length ?? 0, }));
+    return source.filter(isActiveCampaignInPeriod).map((c, idx) => ({ id: c.id ?? c.code ?? `cmp-active-${idx}`, code: c.code, name: c.name, description: c.description, endDate: c.endDate, featuredCount: c.featuredCount ?? c.items?.filter(i => i.isFeatured).length ?? 0, }));
   }, [menuCampaigns, fallbackCampaigns]);
   useEffect(() => { if (bannerIndex >= campaignBanners.length) { setBannerIndex(0); } }, [bannerIndex, campaignBanners.length]);
   const activeCampaign = campaignBanners[bannerIndex];
