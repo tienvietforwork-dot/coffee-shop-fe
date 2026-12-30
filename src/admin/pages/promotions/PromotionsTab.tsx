@@ -85,7 +85,6 @@ function normalizeSearchText(value?: string | number | null): string {
 }
 
 function resolvePromotionAmountValue(promotion: Promotion): number | undefined {
-  if (promotion.discountAmount != null) return Number(promotion.discountAmount);
   const firstItemDiscount = promotion.items?.find(i => i.customDiscount != null)?.customDiscount;
   if (firstItemDiscount != null) return Number(firstItemDiscount);
   if (promotion.discountPercent != null) return Number(promotion.discountPercent);
@@ -124,7 +123,7 @@ function getPromotionFormValues(promotion?: Partial<Promotion>): PromotionFormVa
     description: promotion?.description ?? '',
     applyScope,
     discountType,
-    discountValue: discountType === 'PERCENTAGE' ? promotion?.discountPercent : promotion?.discountAmount,
+    discountValue: promotion?.discountPercent,
     maxQuantity: promotion?.maxQuantity ?? 100,
     minOrderAmount: promotion?.minOrderAmount,
     maxOrderAmount: promotion?.maxOrderAmount,
@@ -136,7 +135,6 @@ function getPromotionFormValues(promotion?: Partial<Promotion>): PromotionFormVa
 function buildPromotionPayload(values: PromotionFormValues, edit: Partial<Promotion> | null, promotionItems: PromotionItem[]): Promotion {
   const isEdit = edit?.id !== undefined;
   const discountType = values.discountType ?? 'PERCENTAGE';
-  const isPercent = discountType === 'PERCENTAGE';
   const items = values.applyScope === 'COFFEE' ? promotionItems : [];
   const totalSold = items.reduce((sum, item) => sum + Number(item.soldQuantity ?? 0), 0);
   const totalMax = items.reduce((sum, item) => sum + Number(item.maxQuantity ?? 0), 0);
@@ -150,8 +148,8 @@ function buildPromotionPayload(values: PromotionFormValues, edit: Partial<Promot
     description: values.description?.trim() || undefined,
     applyScope: values.applyScope,
     discountType,
-    discountPercent: isPercent ? values.discountValue : undefined,
-    discountAmount: !isPercent ? values.discountValue : undefined,
+    // backend dùng chung cột discountPercent: % hoặc số tiền, tùy discountType
+    discountPercent: values.discountValue,
     quantity: values.applyScope === 'COFFEE' ? totalSold : preservedQuantity,
     maxQuantity: values.applyScope === 'COFFEE' ? totalMax : Number(values.maxQuantity ?? 0),
     minOrderAmount: values.applyScope === 'ORDER' ? values.minOrderAmount : undefined,
