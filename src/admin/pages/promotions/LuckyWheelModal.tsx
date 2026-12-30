@@ -143,7 +143,7 @@ function validateMiniGameForm(values: MiniGameFormValues): string | null {
   }
 
   const maxPlaysPerUser = values.maxPlaysPerUser ?? 1;
-  if (maxPlaysPerUser < 0) return 'Giới hạn lượt chơi / người phải >= 0 (0 = không giới hạn)';
+  if (maxPlaysPerUser < 1) return 'Giới hạn lượt chơi / người phải >= 1';
 
   const qty = values.quantity ?? 0;
   if (qty < 0) return 'Lượt đã chơi phải >= 0';
@@ -690,13 +690,12 @@ export function QuestTab() {
             <Form.Item
               name="maxPlaysPerUser"
               label="Giới hạn / người"
-              tooltip="0 = không giới hạn lượt/người"
               rules={[
                 { required: true, message: 'Nhập giới hạn / người' },
-                { type: 'number', min: 0, message: '>= 0' },
+                { type: 'number', min: 1, message: '>= 1' },
               ]}
               style={{ flex: 1, minWidth: 150 }}>
-              <InputNumber<number> min={0} precision={0} style={{ width: '100%' }} />
+              <InputNumber<number> min={1} precision={0} style={{ width: '100%' }} />
             </Form.Item>
 
             <Form.Item name="quantity" label="Lượt đã chơi" rules={[{ type: 'number', min: 0 }]} style={{ flex: 1, minWidth: 140 }}>
