@@ -78,8 +78,8 @@ export function CheckoutPage() {
           <div className="g-seg"> {types.map(t => ( <button type="button" key={t.value} className={orderType === t.value ? 'is-on' : ''} onClick={() => setOrderType(t.value)} disabled={t.value === 'DELIVERY' && belowMin} style={t.value === 'DELIVERY' && belowMin ? { opacity: 0.45, cursor: 'not-allowed' } : undefined}> {t.label} </button> ))} </div>
           {belowMin && ( <div className="g-muted" style={{ marginTop: 6 }}> Giao hàng cho đơn từ {money(minDelivery!)} </div> )}
           <h3>2. Liên hệ & tích điểm</h3>
-          <Form.Item name="customerPhone" label="Số điện thoại tích điểm" rules={[{ pattern: /^0\d{9,10}$/, message: 'Số điện thoại không hợp lệ' }]}> <Input placeholder="09xx xxx xxx" inputMode="tel" disabled={isCustomer} /> </Form.Item>
-          <Form.Item name="customerEmail" label="Email nhận thông báo đơn (không bắt buộc)" extra="Quán gửi email khi đơn được xác nhận, sẵn sàng, đang giao, hoàn tất hoặc bị hủy" rules={[{ type: 'email', message: 'Email không hợp lệ' }, { max: 100 }]}> <Input placeholder="ban@email.com" inputMode="email" autoComplete="email" /> </Form.Item>
+          <Form.Item name="customerPhone" label="Số điện thoại tích điểm" rules={[{ pattern: /^0\d{9,10}$/, message: 'Số điện thoại không hợp lệ' }]}><Input placeholder="09xx xxx xxx" inputMode="tel" disabled={isCustomer} /></Form.Item>
+          <Form.Item name="customerEmail" label="Email nhận thông báo đơn (không bắt buộc)" extra="Quán gửi email khi đơn được xác nhận, sẵn sàng, đang giao, hoàn tất hoặc bị hủy" rules={[{ type: 'email', message: 'Email không hợp lệ' }, { max: 100 }]}><Input placeholder="ban@email.com" inputMode="email" autoComplete="email" /></Form.Item>
           {orderType === 'DELIVERY' && ( <> <h3>Địa chỉ nhận hàng</h3> {shipping?.shopAddress && ( <div className="g-muted" style={{ marginBottom: 8 }}> Quán: {shipping.shopAddress} </div> )} <AddressBook value={pick} onChange={setPick} loggedIn={isCustomer} prefill={{ recipientName: isCustomer ? authUser?.fullName : store.name, recipientPhone: isCustomer ? (authUser?.phone ?? authUser?.username) : store.phone }} /> <div style={{ margin: '6px 0 16px', fontSize: 13 }}> {area?.outside ? ( <span style={{ color: '#cf1322' }}>{area.message ?? 'Ngoài khu vực giao hàng'}</span> ) : quote.isError && deliveryAddress ? ( <span style={{ color: '#cf1322' }}>{errorMessage(quote.error)}</span> ) : quote.data?.deliveryZone ? ( <span className="g-muted">Giao tới {quote.data.deliveryZone}</span> ) : null} </div> </> )}
           {orderType !== 'DINE_IN' && (
             <Form.Item
@@ -97,9 +97,9 @@ export function CheckoutPage() {
               />
             </Form.Item>
           )}
-          <Form.Item name="note" label="Ghi chú cho cửa hàng"> <Input.TextArea rows={2} maxLength={300} /> </Form.Item>
+          <Form.Item name="note" label="Ghi chú cho cửa hàng"><Input.TextArea rows={2} maxLength={300} /></Form.Item>
           <h3>3. Thanh toán</h3>
-          <Form.Item name="paymentMethod"> <Radio.Group className="g-pay"> {PAYMENTS.map(p => ( <Radio.Button key={p.value} value={p.value}> <strong>{p.title}</strong> <span>{p.desc}</span> </Radio.Button> ))} </Radio.Group> </Form.Item>
+          <Form.Item name="paymentMethod"><Radio.Group className="g-pay"> {PAYMENTS.map(p => ( <Radio.Button key={p.value} value={p.value}> <strong>{p.title}</strong> <span>{p.desc}</span> </Radio.Button> ))} </Radio.Group></Form.Item>
         </Form>
         <aside className="g-panel g-summary">
           <h3>Đơn của bạn</h3>
